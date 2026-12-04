@@ -6,7 +6,7 @@ const limitsConfigSchema = new mongoose.Schema(
     sessionLengthMin: { type: Number, default: 30 },
     sessionsPerDay: { type: Number, default: 1 },
     speakingMinutesPerDay: { type: Number, default: 30 },
-    geminiCallsPerSession: { type: Number, default: 120 },
+    geminiCallsPerSession: { type: Number, default: 400 },
     inputTokensPerSession: { type: Number, default: 500_000 },
     charsPerUserTurn: { type: Number, default: 600 },
     apiRequestsPerUserPerMinute: { type: Number, default: 20 },

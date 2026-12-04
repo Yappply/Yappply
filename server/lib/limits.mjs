@@ -164,7 +164,13 @@ export async function checkPracticeAllowed(
   }
 
   if (sessionId) {
-    const calls = await UsageEvent.countDocuments({ sessionId })
+    // Spoken audio is one call per line and must not eat the lesson's turn budget.
+    // Failed attempts are not counted, or one blocked turn would lock the call forever.
+    const calls = await UsageEvent.countDocuments({
+      sessionId,
+      status: 'ok',
+      callType: { $in: ['conversation', 'correction', 'scoring', 'greeting', 'other'] },
+    })
     if (calls >= geminiCallsPerSession) {
       return {
         statusCode: 429,

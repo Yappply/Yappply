@@ -561,6 +561,14 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
         console.error(err)
         processingRef.current = false
         if (pausedRef.current || !sessionAliveRef.current) return
+        const message = err instanceof Error ? err.message : ''
+        if (/turn limit|token limit/i.test(message)) {
+          setPhase('error')
+          setHint(message)
+          callStartedRef.current = false
+          clearCallTimer()
+          return
+        }
         try {
           setPhase('lucy')
           setHint('Yappy wants another try…')
