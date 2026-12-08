@@ -3,7 +3,7 @@ import { LimitsConfig } from '../models/LimitsConfig.mjs'
 import { PracticeSession } from '../models/PracticeSession.mjs'
 import { UsageEvent } from '../models/UsageEvent.mjs'
 import { User } from '../models/User.mjs'
-import { nextZonedMidnight, normalizeTimeZone, startOfZonedDay } from './timeZones.mjs'
+import { nextZonedMidnight, normalizeTimeZone, startOfZonedDay, zonedDateString } from './timeZones.mjs'
 
 function asObjectId(id) {
   if (!id) return null
@@ -31,10 +31,55 @@ export function invalidateLimitsCache() {
   cache = { at: 0, doc: null }
 }
 
+export const CALL_LIMIT_MS = 20 * 60 * 1000
+
 function effectiveLimit(user, key, defaults) {
   const override = user?.limitsOverride?.[key]
   if (typeof override === 'number' && Number.isFinite(override) && override > 0) return override
   return defaults[key]
+}
+
+/** True when this learner has used today's lesson allowance. */
+export async function dailyPracticeGate(user, timeZone, lastPracticeDate = '') {
+  const limits = await getLimitsConfig()
+  const defaults = {
+    sessionsPerDay: limits.sessionsPerDay,
+    speakingMinutesPerDay: limits.speakingMinutesPerDay,
+  }
+  const sessionsPerDay = effectiveLimit(user, 'sessionsPerDay', defaults)
+  const speakingMinutesPerDay = effectiveLimit(user, 'speakingMinutesPerDay', defaults)
+  const tz = normalizeTimeZone(timeZone || user?.timezone || 'UTC')
+  const now = new Date()
+  const dayStart = startOfZonedDay(now, tz)
+  const todaySessions = await PracticeSession.countDocuments({
+    userId: user._id,
+    createdAt: { $gte: dayStart },
+    isTest: { $ne: true },
+  })
+  const todayAgg = await PracticeSession.aggregate([
+    {
+      $match: {
+        userId: user._id,
+        createdAt: { $gte: dayStart },
+        isTest: { $ne: true },
+      },
+    },
+    { $group: { _id: null, ms: { $sum: '$durationMs' } } },
+  ])
+  const minutes = (todayAgg[0]?.ms || 0) / 60_000
+  const quotaFull = todaySessions >= sessionsPerDay || minutes >= speakingMinutesPerDay
+  const dateLock =
+    sessionsPerDay <= 1 &&
+    todaySessions === 0 &&
+    String(lastPracticeDate || '') === zonedDateString(now, tz)
+  const practicedToday = quotaFull || dateLock
+  return {
+    practicedToday,
+    sessionsRemainingToday: practicedToday ? 0 : Math.max(0, sessionsPerDay - todaySessions),
+    sessionsPerDay,
+    speakingMinutesPerDay,
+    todaySessions,
+  }
 }
 
 /**
@@ -164,12 +209,31 @@ export async function checkPracticeAllowed(
   }
 
   if (sessionId) {
+    const sid = asObjectId(sessionId)
+    if (sid) {
+      const session = await PracticeSession.findById(sid).select('status startedAt callDeadlineAt').lean()
+      if (session && session.status === 'active') {
+        const deadline = session.callDeadlineAt
+          ? new Date(session.callDeadlineAt).getTime()
+          : session.startedAt
+            ? new Date(session.startedAt).getTime() + CALL_LIMIT_MS
+            : 0
+        if (deadline && Date.now() >= deadline) {
+          return {
+            statusCode: 429,
+            error: 'This practice call has reached its time limit',
+            code: 'time_limit',
+          }
+        }
+      }
+    }
+
     // Spoken audio is one call per line and must not eat the lesson's turn budget.
     // Failed attempts are not counted, or one blocked turn would lock the call forever.
     const calls = await UsageEvent.countDocuments({
       sessionId,
       status: 'ok',
-      callType: { $in: ['conversation', 'correction', 'scoring', 'greeting', 'other'] },
+      callType: { $in: ['conversation', 'correction', 'scoring', 'greeting', 'transcribe', 'other'] },
     })
     if (calls >= geminiCallsPerSession) {
       return {
@@ -178,7 +242,6 @@ export async function checkPracticeAllowed(
         code: 'calls_session',
       }
     }
-    const sid = asObjectId(sessionId)
     const tokenAgg = await UsageEvent.aggregate([
       { $match: { sessionId: sid } },
       { $group: { _id: null, input: { $sum: '$inputTokens' } } },

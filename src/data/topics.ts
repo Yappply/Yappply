@@ -11,7 +11,7 @@ export const TOPICS: Topic[] = [
     band: 'very-easy',
     title: 'Introduction',
     blurb:
-      'A warm 30-minute chat to get to know you: name, age, home, birthday, study or work, school, job if any, family, hobbies, and goals — with real conversation on each.',
+      'A warm 20-minute chat to get to know you: name, age, home, birthday, study or work, school, job if any, family, hobbies, and goals — with real conversation on each.',
     starter:
       'Hello! I am Yappy. I am happy to chat with you today. We can get to know each other a little. What is your name?',
     icon: '👋',

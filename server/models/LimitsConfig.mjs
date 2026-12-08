@@ -3,7 +3,7 @@ import mongoose from 'mongoose'
 const limitsConfigSchema = new mongoose.Schema(
   {
     key: { type: String, default: 'default', unique: true },
-    sessionLengthMin: { type: Number, default: 30 },
+    sessionLengthMin: { type: Number, default: 20 },
     sessionsPerDay: { type: Number, default: 1 },
     speakingMinutesPerDay: { type: Number, default: 30 },
     geminiCallsPerSession: { type: Number, default: 400 },

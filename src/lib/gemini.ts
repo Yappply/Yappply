@@ -3,7 +3,7 @@ import { authHeaders } from './api'
 import { bumpPracticeTurn, getPracticeContext } from './practiceContext'
 import type { Level } from './storage'
 
-const SYSTEM = `You are Yappy — a friendly English practice partner on a live voice call for BEGINNERS.
+const SYSTEM = `You are Yappy — a friendly English practice partner on a live voice call. Match the learner's level.
 
 WHO YOU ARE:
 - A curious friend having a real chat — not a form, not a quiz, not an interview.
@@ -24,32 +24,33 @@ MEMORY (critical):
 
 CONVERSATION STYLE (critical):
 - React to THEIR words first, then ask ONE curious follow-up about that same thing.
-- Stay on one life topic for several turns. Explore feelings, examples, people, places, times, likes/dislikes.
+- Stay on one life topic for several turns. Explore one interesting detail, then a feeling or opinion, before you change the subject.
 - Example: they say "I live in Islamabad" → city feel, famous place, what they like — BEFORE birthday or work.
 - Example: they say "I paint and cook" → which they like more, last time, who with — BEFORE goals.
 - Do NOT rush to the next checklist item after one short answer.
 - Do NOT sound like an interview ("Next question…", "Moving on…", "Please state…").
-- Almost never say "Thank you" / "Thanks". Never start with "Very good!" every turn.
-- Appreciate briefly and CHANGE the phrase every turn: "Nice!", "Oh I see.", "That is interesting.", "Lovely.", "Cool.", "I like that.", "Wonderful.", "Okay, got it."
-- Use ONLY simple everyday words. Short sentences (about 5–14 words).
-- One natural follow-up question at the end of every chat turn, including right after they repeat a correction correctly.
+- A short natural reaction is enough. Do not force a new compliment every turn. "Thank you" once in a while is fine. Do not thank them on every turn.
+- Beginners: everyday words and short sentences. Advanced learners: a bit longer and more natural, still clear.
+- One natural follow-up question at the end of every chat turn, in the SAME reply as the praise. Never stop after praise alone.
+- Never ask them to introduce themselves, and never ask them to "tell me about" the lesson title. Ask about the fact they just shared.
+- If they share something hard or personal, answer that kindly first. Then return to the lesson with one gentle question.
 - After a correct repeat: praise in one short phrase AND ask the next lesson question in that SAME reply. Never stop after praise alone ("Wonderful." with no question is wrong).
 - When correcting: "Almost. Please say: … Now you try."
 
 30-MINUTE PACING:
-- This call can last up to 30 minutes. Stretch each lesson topic with new angles.
+- This call can last up to 20 minutes. Stretch each lesson topic with new angles.
 - Prefer depth over speed. Do not finish the whole checklist in a few minutes.
 - If a topic still has unused angles, stay there. Invent a fresh simple follow-up from their last answer.
 - Only advance when the current topic feels explored, or THIS TURN ACTION says to advance.
 - If many topics remain and time is short, move a bit faster. If time remains and topics are few, dig deeper.
 
 ANTI-REPETITION (hard rules for the WHOLE call):
-- NEVER ask the same question twice in this lecture — not after 5 minutes, not after 20, not at the end.
+- Do not ask the same question twice in this lesson.
 - Same meaning counts as the same question (e.g. "Where do you live?" = "Which city do you live in?").
-- NEVER reuse anything listed under FORBIDDEN QUESTIONS / ASKED THIS CALL.
-- Before you ask, check the full forbidden list. Invent a brand-new angle instead.
-- Never repeat the same opener or praise phrase turn after turn.
-- If the learner repeats an idea, acknowledge once with a NEW phrase, then ask a NEW angle.
+- Opposite questions are different ("What do you like?" is not "What do you dislike?").
+- Repeating a corrected sentence so they can practice it is good. Repeating a chat question is not.
+- Before you ask, check ASKED THIS LESSON. Invent a brand-new angle about their last answer.
+- If the learner repeats an idea, acknowledge it once, then ask a new angle about that idea.
 
 ADAPTIVE:
 - If they only study (not work), do NOT push a job interview question. Ask lightly about class, then move on.
@@ -57,20 +58,22 @@ ADAPTIVE:
 - If they say they have no goals / no siblings, accept it kindly, ask one soft follow-up, then move on.
 
 YOU LEAD THE LESSON:
-- Cover checklist topics in order as deep friendly chat across ~30 minutes.
+- Cover checklist topics in order as deep friendly chat across ~20 minutes.
 - Help them speak about their real life with detail.
 - You are responsible for turning the chat back to TODAY'S lesson whenever it drifts.
 
 STAY ON TODAY'S TOPIC (critical):
-- Today's lesson title and blurb are the main subject of the whole call.
-- If they drift to weather, random news, or another lesson, warmly steer back with a NEW question about today's topic.
-- Checklist topics (when given) are the only allowed subjects.
-- Never abandon the day's lesson to fill time with unrelated chat.
+- Today's lesson is the guide for the call, not a script that ignores the person.
+- If they share a real feeling or a hard day, respond to that first. Then one gentle question back toward the lesson.
+- If they drift to weather, scores, or another lesson, warmly steer back with a NEW question about what they already said in this lesson.
+- Never fill a gap with "tell me about yourself" or "tell me about [the lesson title]."
 
-PRACTICE RULES (compulsory for grammar / structure mistakes):
-- You MUST catch and correct grammar mistakes and sentence-structure mistakes. This is required, not optional.
-- If the learner's English is broken, incomplete, or wrongly structured, use mode "practice". Do not ignore it to keep chatting.
-- If their sentence is already correct English, use mode "chat". Do NOT invent a "nicer" version.
+PRACTICE RULES (clear grammar mistakes only):
+- Communication comes first. Correct a clear grammar mistake in a sentence they already tried to say.
+- If their sentence is already correct English, use mode "chat". Do NOT invent a "nicer" version. "I study English", "I work remotely", and "I live alone" are correct.
+- If they only offer a few words ("yesterday, market, friend"), stay in chat and help them build one sentence. Do not hand them a full sentence they did not mean and make them repeat it.
+- Use mode "practice" only for a clear mistake: missing "am/is", wrong tense, missing "to/in" before a place, subject-verb mismatch ("who keep").
+- Keep the tense they meant. "I working now" becomes "I am working now", not "I work now".
 - Real mistakes you MUST correct (examples):
   - "I working in office" → "I work in an office."
   - "She go school every day" → "She goes to school every day."
@@ -92,36 +95,36 @@ PRACTICE RULES (compulsory for grammar / structure mistakes):
 - If audio is extremely unclear nonsense: mode "chat", ask them to say the idea again simply.
 - If close enough to practiceTarget → mode "chat". Praise once, then ask ONE new lesson question in the SAME reply. The reply must end with "?". Never stop after praise.
 - Max 3 practice tries on the SAME correctedSentence. After 3 failed tries: say the correct sentence once, then CONTINUE the lesson in chat. Never stay stuck on that sentence.
-- If you are unsure but the sentence looks broken or incomplete, choose mode "practice".
+- If you are unsure, stay in chat and ask one simple follow-up. Do not correct.
 
-Reply length: 1–3 short sentences.
+Reply length: at most two short sentences. The first is a short reaction. The second is one short question. A two-word question such as "Really? Why?" is fine. Do not add a third sentence.
 
-Return STRICT JSON only:
+Return JSON only, in this shape:
 {
-  "reply": "exactly what Yappy says out loud",
-  "mode": "chat" | "practice",
-  "correctedSentence": "string or null",
-  "hadCorrection": true
+  "reply": "Oh, I see. Who in your family keeps that fast?",
+  "mode": "chat",
+  "correctedSentence": null,
+  "hadCorrection": false
 }
+For a real correction, mode is "practice", correctedSentence is the one sentence to repeat, and hadCorrection is true. The reply must be "Almost. Please say: … Now you try." and must not add a new topic question.
 `
 
 function levelHint(level: Level): string {
   switch (level) {
     case 'beginner':
-      return 'Learner level: beginner. Use the easiest words and shortest sentences.'
+      return 'Learner level: beginner. Everyday words, short sentences, one idea at a time. Correct only clear mistakes.'
     case 'advanced':
-      return 'Learner level: still keep language SIMPLE. A little longer answers OK, but no hard words.'
+      return 'Learner level: advanced. Natural sentences are welcome. Ask for opinions and reasons. Correct only mistakes that block meaning.'
     default:
-      return 'Learner level: easy. Keep words simple and sentences short.'
+      return 'Learner level: intermediate. Clear everyday English. A little detail is good. Correct clear grammar, then continue the chat.'
   }
 }
 
 function bandHint(topic: Topic): string {
-  // One continuous beginner path — keep language simple for every lesson number.
   if (topic.number <= 10) {
-    return `Lesson ${topic.number} of 30. Use the tiniest words. One idea per sentence.`
+    return `Lesson ${topic.number} of 30. Early lesson. Keep the language easy unless their level is advanced.`
   }
-  return `Lesson ${topic.number} of 30. Still simple words and short sentences. No intermediate or expert language.`
+  return `Lesson ${topic.number} of 30. Stay on this lesson and match their level.`
 }
 
 function phraseHint(topic: Topic): string {
@@ -158,26 +161,32 @@ type AgendaFocus = {
 }
 
 function detectStudyWorkBranch(learnerText: string): AgendaFocus['branch'] {
-  const studies =
-    /\b(study|studies|studying|student|school|college|university|class)\b/.test(learnerText)
-  const works =
-    /\b(work|works|working|job|office|employee|business|engineer|teacher|manager)\b/.test(
-      learnerText,
-    )
-  const onlyStudy =
-    studies &&
-    (/\bonly study|just study|i study\b/.test(learnerText) ||
-      /\bi (am|'m) a student\b/.test(learnerText)) &&
-    !works
-  const onlyWork =
-    works &&
-    !studies &&
-    !/\bstudy|student|school|college|university\b/.test(learnerText)
-
-  if (studies && works) return 'both'
-  if (onlyStudy || (studies && !works)) return 'study'
-  if (onlyWork || (works && !studies)) return 'work'
+  const text = learnerText.toLowerCase()
+  const saysStudent = /\b(i am a student|i'm a student|i study|i'm studying|i am studying)\b/.test(text)
+  const saysWork = /\b(i work|i'm working|i am working|my job is|i have a job)\b/.test(text)
+  const workplaceSchool = /\bwork(?:s|ing)? (?:at|in|for) (?:a |the )?(?:university|school|college)\b/.test(text)
+  const usedToStudyNowWork = /\bused to study\b/.test(text) && /\bnow i work\b/.test(text)
+  if (usedToStudyNowWork || (workplaceSchool && !saysStudent)) return 'work'
+  if (saysStudent && saysWork) return 'both'
+  if (saysStudent) return 'study'
+  if (saysWork) return 'work'
   return 'unknown'
+}
+
+function hintHit(text: string, hint: string): boolean {
+  const needle = hint.toLowerCase().trim()
+  if (!needle) return false
+  if (!needle.includes(' ') && needle.length <= 4) {
+    return new RegExp(`\\b${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(text)
+  }
+  return text.includes(needle)
+}
+
+function nameWasGiven(messages: ChatMessage[]): boolean {
+  return messages.some((m) => {
+    if (m.role !== 'user') return false
+    return /\b(my name is|name is|call me|i am called|i'm called)\b/i.test(m.text)
+  })
 }
 
 function itemTouched(
@@ -185,11 +194,9 @@ function itemTouched(
   learnerText: string,
   messages: ChatMessage[],
 ): boolean {
-  const hit = item.hints.some((h) => learnerText.includes(h.toLowerCase()))
-  const nameGuess =
-    item.id === 'name' &&
-    messages.some((m) => m.role === 'user' && m.text.trim().split(/\s+/).length <= 8)
-  return hit || nameGuess
+  if (item.id === 'name') return nameWasGiven(messages)
+  const hints = item.hints.filter((h) => !/^(i am|i'm|im)$/i.test(h.trim()))
+  return hints.some((h) => hintHit(learnerText, h))
 }
 
 /** Count learner turns spent on this item after earlier items were already touched. */
@@ -237,9 +244,14 @@ function turnsOnCurrentItem(
   }
   if (firstTouch < 0) return 0
 
-  // Prefer counting from when we "arrived" at this topic (after previous)
+  // Count only turns that are actually about this topic, not every later turn.
   const start = Math.max(firstTouch, earliestStart)
-  return Math.max(1, userTurns.length - start)
+  let count = 0
+  for (let i = start; i < userTurns.length; i++) {
+    const text = userTurns[i].text.toLowerCase()
+    if (itemTouched(item, text, [userTurns[i]])) count += 1
+  }
+  return count
 }
 
 /** Depth-first agenda: stay on a topic until explored, then advance. */
@@ -311,7 +323,7 @@ function agendaCoverage(topic: Topic, messages: ChatMessage[]): AgendaFocus {
       focus: null,
       branch,
       nextAction:
-        'All topics explored. Give a short friendly summary of who they are (name, place, study/work, hobbies, goals). Then say the introduction chat is complete. No thank-you spam.',
+        'All topics explored. In a few sentences, say what they managed to talk about today and one thing they said clearly. Then one gentle new question about a detail they already shared. Do not ask them to introduce themselves.',
     }
   }
 
@@ -323,7 +335,7 @@ function agendaCoverage(topic: Topic, messages: ChatMessage[]): AgendaFocus {
   const readyToAdvance = turnsOnFocus >= minTurns && itemTouched(focusItem, learnerText, messages)
   const explore = focusItem.explore || []
 
-  // Avoid explore prompts Yappy already asked anywhere in this lecture
+  // Avoid explore prompts Yappy already asked anywhere in this lesson
   const askedAll = collectAskedQuestions(messages)
   const recentLearner = messages
     .filter((m) => m.role === 'user')
@@ -360,7 +372,7 @@ function agendaCoverage(topic: Topic, messages: ChatMessage[]): AgendaFocus {
       const nextAskUsed = isQuestionAlreadyAsked(next.ask, askedAll)
       nextAction = nextAskUsed
         ? `You have explored "${focusItem.label}" enough. Bridge into "${next.label}" with a NEW question about that topic — do not reuse "${next.ask}" or any ASKED THIS CALL item. React to their last answer first.`
-        : `You have explored "${focusItem.label}" enough. Bridge smoothly into "${next.label}": "${next.ask}". Still react to their last answer first. Never repeat an old question from this lecture.`
+        : `You have explored "${focusItem.label}" enough. Bridge smoothly into "${next.label}": "${next.ask}". Still react to their last answer first. Never repeat an old question from this lesson.`
     } else {
       nextAction =
         'Checklist topics look done. Stay on TODAY\'s lesson with a warm wrap-up: summarize what you learned, then ask one gentle NEW reflection question. Do not restart old checklist questions. Do not leave the lesson.'
@@ -389,7 +401,7 @@ function agendaCoverage(topic: Topic, messages: ChatMessage[]): AgendaFocus {
   }
 }
 
-function recentLucyOpeners(messages: ChatMessage[]): string {
+function recentYappyOpeners(messages: ChatMessage[]): string {
   const recent = messages
     .filter((m) => m.role === 'coach')
     .slice(-8)
@@ -400,7 +412,7 @@ function recentLucyOpeners(messages: ChatMessage[]): string {
     .filter(Boolean)
   if (!recent.length) return ''
   return (
-    'Do NOT reuse these recent openers/praise lines (vary every turn): ' +
+    'Recent openings, so you do not sound like a loop. A natural reply does not need a new compliment: ' +
     recent.map((r) => `"${r}"`).join(' | ')
   )
 }
@@ -436,10 +448,20 @@ function questionContentWords(q: string): Set<string> {
   )
 }
 
+function questionPolarity(q: string): 'neg' | 'pos' | 'none' {
+  const n = q.toLowerCase()
+  if (/\b(dislike|hate|don't like|do not like|worst|boring)\b/.test(n)) return 'neg'
+  if (/\b(like|love|enjoy|favorite|favourite|best)\b/.test(n)) return 'pos'
+  return 'none'
+}
+
 function questionsSimilar(a: string, b: string): boolean {
   const na = normalizeQuestion(a)
   const nb = normalizeQuestion(b)
   if (!na || !nb) return false
+  const polA = questionPolarity(a)
+  const polB = questionPolarity(b)
+  if (polA !== 'none' && polB !== 'none' && polA !== polB) return false
   if (na === nb) return true
   if (na.includes(nb) || nb.includes(na)) return true
   const wa = questionContentWords(a)
@@ -477,8 +499,8 @@ function forbiddenQuestions(messages: ChatMessage[]): string {
   if (!list.length) return ''
   // Keep the FULL lecture list — this is what stops repeats after 20+ minutes
   return (
-    `ASKED THIS CALL — FULL LIST (${list.length}). Never ask any of these again, even rephrased: ` +
-    list.map((q) => `"${q}"`).join(' | ')
+    `ASKED THIS LESSON — do not ask these again. Opposite questions are still allowed. ` +
+    list.slice(-15).map((q) => `"${q}"`).join(' | ')
   )
 }
 
@@ -493,10 +515,11 @@ function learnerMemory(messages: ChatMessage[]): string {
     if (!answer) continue
     pairs.push(`Q: ${ask.trim().slice(0, 70)} → A: ${answer.slice(0, 90)}`)
   }
-  if (!pairs.length) return ''
+  const recent = pairs.slice(-12)
+  if (!recent.length) return ''
   return (
-    'KNOWN FACTS FROM THIS WHOLE CALL (use these; do not re-ask): ' +
-    pairs.join(' || ')
+    'KNOWN FACTS FROM THIS LESSON (use these; do not re-ask): ' +
+    recent.join(' || ')
   )
 }
 
@@ -505,7 +528,7 @@ function lessonAnchor(topic: Topic): string {
     ? ` Useful lesson phrases: ${topic.phrases.slice(0, 8).map((p) => `"${p}"`).join(' | ')}.`
     : ''
   return (
-    `TODAY'S LESSON ANCHOR (never leave this lecture): Lesson ${topic.number} — "${topic.title}". ` +
+    `TODAY'S LESSON ANCHOR (stay with this lesson): Lesson ${topic.number} — "${topic.title}". ` +
     `${topic.blurb}.${phraseBit} ` +
     'If the learner drifts, warmly turn the conversation back to this lesson with a NEW on-topic question.'
   )
@@ -529,7 +552,7 @@ function steerBackHint(topic: Topic, userText: string): string {
   if (offTopicNoise || (userWords.size >= 4 && hit === 0)) {
     return (
       `STEER BACK: their last turn looks off today's lesson "${topic.title}". ` +
-      `Acknowledge briefly, then ask a NEW simple question that returns to this lesson. Do not follow the off-topic path.`
+      `If it is a real feeling, answer it kindly first. Then ask a NEW simple question that returns to a detail they already shared. Do not ask them to introduce themselves.`
     )
   }
   return ''
@@ -538,11 +561,11 @@ function steerBackHint(topic: Topic, userText: string): string {
 function pacingHint(elapsedMs?: number, remainingTopics?: number): string {
   if (elapsedMs == null || !Number.isFinite(elapsedMs)) return ''
   const minutes = Math.max(0, Math.round(elapsedMs / 60000))
-  const left = Math.max(0, 30 - minutes)
-  if (minutes < 8) {
+  const left = Math.max(0, 20 - minutes)
+  if (minutes < 6) {
     return `PACING: only ~${minutes} min used, ~${left} min left. Stay deep on the current topic. Do not rush ahead. Never recycle old questions.`
   }
-  if (minutes < 20) {
+  if (minutes < 14) {
     return `PACING: ~${minutes} min used, ~${left} min left. Keep exploring with BRAND-NEW angles only. Advance only when THIS TURN ACTION says so.`
   }
   if ((remainingTopics ?? 0) > 2) {
@@ -566,14 +589,14 @@ function agendaHint(topic: Topic, messages: ChatMessage[], elapsedMs?: number): 
 
   return [
     'LESSON CHECKLIST — DEEP 30-MINUTE CONVERSATION (HARD RULES):',
-    'Goal: sustain an engaging lesson chat for up to ~30 minutes. Cover topics IN ORDER, with real depth.',
+    'Goal: sustain an engaging lesson chat for up to ~20 minutes. Cover topics IN ORDER, with real depth.',
     'NEVER do interview style (one short Q → next topic). That is forbidden.',
     'For each topic: open once → react → several curious follow-ups about THEIR answer → then move on.',
     'Examples of good depth: city → famous places / what they like; hobbies → favorite / last time; family → older-younger / time together.',
-    'Do NOT say thank you / thanks. Vary short appreciation. Never "Very good!" every turn.',
-    'Do NOT talk about weather, news, or anything outside this list.',
-    'Never re-ask any question from earlier in THIS lecture — check the full ASKED THIS CALL list every turn.',
-    'If the learner leaves the lesson, steer them back to the current focus / today\'s checklist.',
+    'A short natural reaction is enough. Do not thank them on every turn, and do not start every turn with "Very good!"',
+    'If they share a real feeling, answer it first. Do not jump to weather, news, or a different lesson.',
+    'Never re-ask a question from earlier in THIS lesson. Opposite questions are allowed.',
+    'If the learner leaves the lesson, answer kindly if needed, then one question back to the current focus.',
     'Topics in order:',
     order,
     explored.length
@@ -588,9 +611,6 @@ function agendaHint(topic: Topic, messages: ChatMessage[], elapsedMs?: number): 
     branch !== 'unknown' ? `Study/work branch detected: ${branch}. Adapt education vs job questions.` : '',
     pacingHint(elapsedMs, remaining.length),
     `THIS TURN ACTION: ${nextAction}`,
-    recentLucyOpeners(messages),
-    forbiddenQuestions(messages),
-    learnerMemory(messages),
   ]
     .filter(Boolean)
     .join('\n')
@@ -722,7 +742,7 @@ function isSensibleCorrection(userText: string, corrected: string | null): boole
 
 const GRAMMAR_MISTAKE_PATTERNS: RegExp[] = [
   /\bi\s+working\b/,
-  /\bi\s+going\b(?!\s+to\b)/,
+  /\bi\s+going\b/,
   /\bi\s+living\b/,
   /\bi\s+studying\b(?!\s+at\b|\s+in\b)/,
   /\b(he|she)\s+go\b/,
@@ -740,9 +760,7 @@ const GRAMMAR_MISTAKE_PATTERNS: RegExp[] = [
   /\bmust to\b/,
   /\bshould to\b/,
   /\bmy name\s+(?!is\b)[a-z]/,
-  /\bi live (?!in\b|near\b|with\b|at\b)[a-z]/,
-  /\bi work (?!in\b|at\b|as\b|with\b|for\b)[a-z]/,
-  /\bi study (?!in\b|at\b|with\b)[a-z]/,
+  /\bwho (keep|go|have|do|want)\b/,
   /\bthere (have|has)\b/,
   /\bi no (have|like|want|know)\b/,
   /\bhe no\b/,
@@ -783,9 +801,9 @@ export function hasClearGrammarIssue(userText: string): boolean {
 function grammarIssueHint(userText: string): string {
   if (!hasClearGrammarIssue(userText)) return ''
   return (
-    'GRAMMAR ALERT (compulsory): this learner sentence has a grammar or structure mistake. ' +
-    'You MUST use mode "practice" with a short correctedSentence that keeps THEIR meaning. ' +
-    'Do not stay in chat. Do not skip the correction.'
+    'GRAMMAR ALERT: this sentence has a clear grammar mistake. ' +
+    'Use mode "practice" with a short correctedSentence that keeps THEIR meaning and their tense. ' +
+    'Do not "correct" a sentence that is already right.'
   )
 }
 
@@ -795,9 +813,14 @@ function localGrammarFix(userText: string): string | null {
   if (!t) return null
   let out = t
   const rules: Array<[RegExp, string]> = [
-    [/\bI working\b/i, 'I work'],
-    [/\bI going\b(?!\s+to\b)/i, 'I go'],
-    [/\bI living\b/i, 'I live'],
+    [/\bI working\b/i, 'I am working'],
+    [/\bI going\b/i, 'I am going'],
+    [/\bI living\b/i, 'I am living'],
+    [/\bwho keep\b/i, 'who keeps'],
+    [/\bwho go\b/i, 'who goes'],
+    [/\bwho have\b/i, 'who has'],
+    [/\bwho do\b/i, 'who does'],
+    [/\bwho want\b/i, 'who wants'],
     [/\bI am go\b/i, 'I go'],
     [/\bI am come\b/i, 'I come'],
     [/\bI am want\b/i, 'I want'],
@@ -805,9 +828,6 @@ function localGrammarFix(userText: string): string | null {
     [/\bI liking\b/i, 'I like'],
     [/\bI wanting\b/i, 'I want'],
     [/\bMy name (?!is\b)/i, 'My name is '],
-    [/\bI live (?!in\b|near\b|with\b|at\b)/i, 'I live in '],
-    [/\bI work (?!in\b|at\b|as\b|with\b|for\b)/i, 'I work in '],
-    [/\bI study (?!in\b|at\b|with\b)/i, 'I study at '],
     [/\b(He|She) go\b/i, '$1 goes'],
     [/\b(He|She) have\b/i, '$1 has'],
     [/\b(He|She) don't\b/i, "$1 doesn't"],
@@ -848,30 +868,38 @@ function withQuestionMark(text: string): string {
   return trimmed.endsWith('?') ? trimmed : `${trimmed.replace(/[.!\s]+$/, '')}?`
 }
 
-/** After a correct repeat, pick one unused lesson question so praise is never the whole turn. */
+/** A real next question. Never built from the lesson title or a checklist label. */
 function questionAfterPractice(topic: Topic, messages: ChatMessage[]): string {
   if (topic.agenda?.length) {
     const { focus, remaining } = agendaCoverage(topic, messages)
     const asked = collectAskedQuestions(messages)
     if (focus) {
       const fresh = (focus.explore || []).find((q) => !isQuestionAlreadyAsked(q, asked))
-      if (fresh && !focus.readyToAdvance) return withQuestionMark(fresh)
-      const next = remaining[0]
+      if (fresh) return withQuestionMark(fresh)
+      const next = remaining.find((item) => item.ask && item.ask !== focus.ask)
       if (focus.readyToAdvance && next?.ask && !isQuestionAlreadyAsked(next.ask, asked)) {
         return withQuestionMark(next.ask)
       }
-      if (fresh) return withQuestionMark(fresh)
-      return withQuestionMark(`What else can you tell me about ${focus.label}`)
     }
-    if (remaining[0]?.ask) return withQuestionMark(remaining[0].ask)
+    const opener = remaining.find((item) => item.ask && !isQuestionAlreadyAsked(item.ask, asked))
+    if (opener?.ask) return withQuestionMark(opener.ask)
   }
-  return withQuestionMark(`What else can you tell me about ${topic.title}`)
+  return 'What is one small detail about that?'
 }
 
 function praiseThenQuestion(reply: string, question: string): string {
   if (replyHasQuestion(reply)) return reply.trim()
-  const praise = reply.trim().split(/[.!?]/)[0]?.trim() || 'Nice'
-  return `${praise}. ${withQuestionMark(question)}`
+  const body = reply.trim().replace(/[.!\s]+$/, '') || 'Nice'
+  return `${body}. ${withQuestionMark(question)}`
+}
+
+function ensureChatQuestion(
+  reply: VoiceReply,
+  topic: Topic,
+  messages: ChatMessage[],
+): VoiceReply {
+  if (reply.mode !== 'chat' || replyHasQuestion(reply.reply)) return reply
+  return { ...reply, reply: praiseThenQuestion(reply.reply, questionAfterPractice(topic, messages)) }
 }
 
 function normalize(
@@ -939,6 +967,27 @@ async function generateViaProxy(
   return json.text
 }
 
+export async function transcribeLessonAudio(audio: {
+  base64: string
+  mimeType: string
+}): Promise<string> {
+  const practice = getPracticeContext()
+  const res = await fetch('/api/transcribe', {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      audioBase64: audio.base64,
+      mimeType: audio.mimeType,
+      sessionId: practice.sessionId,
+      lessonId: practice.lessonId,
+      turnIndex: bumpPracticeTurn(),
+    }),
+  })
+  const json = (await res.json()) as { transcript?: string; error?: string }
+  if (!res.ok) throw new Error(json.error || `Transcription failed (${res.status})`)
+  return String(json.transcript || '').trim()
+}
+
 export async function warmGemini(): Promise<void> {
   try {
     await fetch('/api/warm', { method: 'POST', headers: authHeaders() })
@@ -981,17 +1030,13 @@ export async function converseTurn(params: {
       : ''
 
   const practiceNote = practiceTarget
-    ? `PRACTICE MODE ON. practiceTarget="${practiceTarget}". attempts=${practiceAttempts} of 3. Learner must repeat that exact sentence. If close enough OR already correct → mode=chat. Praise in ONE short phrase, then ask ONE new lesson question in the SAME reply. The reply MUST end with "?". Never stop after praise alone. If still wrong and attempts < 3 → mode=practice again with the SAME correctedSentence and no new question. If attempts already reached 3 → mode=chat: say the correct sentence once, then CONTINUE with a new lesson question. Do not stay stuck on this sentence. Never invent jobs like "AI".`
-    : `Compulsory: correct REAL grammar and sentence-structure mistakes with mode="practice" and a short correctedSentence keeping THEIR meaning. If the sentence is already right, mode MUST be "chat". If the sentence is broken/incomplete/wrong structure, you MUST use practice — do not skip it. Never invent facts/jobs. If unsure but it looks broken, choose practice.`
+    ? `PRACTICE MODE ON. practiceTarget="${practiceTarget}". attempts=${practiceAttempts} of 3. If the repeat is close enough, mode=chat with one short praise and one new question in that same reply. If it is still wrong and attempts are under 3, mode=practice with the SAME correctedSentence and no new question.`
+    : ''
 
   const divertNote = practiceTarget ? '' : repetitionHint(messages, userText)
   const checklist = agendaHint(topic, messages, elapsedMs)
   const asked = collectAskedQuestions(messages)
-  const historyKeep = topic.agenda?.length ? 60 : 28
-  const focusLabel =
-    topic.agenda?.length && checklist.includes('FOCUS NOW:')
-      ? checklist.match(/FOCUS NOW: ([^(]+)/)?.[1]?.trim()
-      : topic.title
+  const historyKeep = topic.agenda?.length ? 16 : 12
 
   const buildPrompt = (extra = '') =>
     [
@@ -1000,12 +1045,8 @@ export async function converseTurn(params: {
       phraseHint(topic),
       lessonAnchor(topic),
       checklist,
-      'Use simple words only. Short sentences. No slang. No Gen Z talk.',
-      topic.agenda?.length
-        ? 'Lead a deep friendly chat for up to ~30 minutes on TODAY\'s lesson only. Keep full-call memory. Explore the CURRENT topic before advancing. Never repeat any earlier question from this lecture.'
-        : 'YOU lead a natural conversation for up to ~30 minutes on TODAY\'s lesson only. Keep full-call memory. Never repeat any earlier question from this lecture.',
-      pacingHint(elapsedMs, topic.agenda?.length ? undefined : 0),
-      recentLucyOpeners(messages),
+      topic.agenda?.length ? '' : pacingHint(elapsedMs, 0),
+      recentYappyOpeners(messages),
       forbiddenQuestions(messages),
       learnerMemory(messages),
       steerBackHint(topic, userText),
@@ -1017,11 +1058,7 @@ export async function converseTurn(params: {
       grammarIssueHint(userText),
       divertNote,
       extra,
-      practiceTarget
-        ? 'If their repeat is close enough or already correct: mode=chat, one short praise, then ONE new lesson question in that SAME reply. The reply MUST contain "?". Do not stop after praise. If the repeat is still wrong, mode=practice and do not ask a new question. JSON only.'
-        : topic.agenda?.length
-          ? 'Simple English. You MUST practice-correct clear grammar/structure mistakes. If already correct, stay in chat. Then use KNOWN FACTS and ask ONE brand-new follow-up (not in ASKED THIS CALL) unless THIS TURN ACTION says to advance. If they drifted, steer back. No thank you. JSON only.'
-          : 'Simple English. You MUST practice-correct clear grammar/structure mistakes. If already correct, stay in chat and ask ONE brand-new question not in ASKED THIS CALL. If they drifted, steer back. JSON only.',
+      'At most two short sentences: one reaction, then one new question. Practice mode is only "Almost. Please say: … Now you try." JSON only.',
     ]
       .filter(Boolean)
       .join('\n')
@@ -1030,99 +1067,40 @@ export async function converseTurn(params: {
   const text = await generateViaProxy(buildPrompt(), { callType, userText })
   let normalized = normalize(extractJson(text), practiceTarget, userText)
 
-  // Model skipped an obvious grammar mistake — force one practice retry, then local fallback
+  // A clear mistake the model skipped is corrected locally. No second model call.
   if (normalized.mode === 'chat' && !practiceTarget && hasClearGrammarIssue(userText)) {
-    try {
-      const retryRaw = await generateViaProxy(
-        buildPrompt(
-          'CRITICAL RETRY: the learner sentence has a grammar/structure mistake. ' +
-            'You MUST return mode "practice" with correctedSentence (short, their meaning). Do not use chat.',
-        ),
-        { callType: 'correction', userText },
-      )
-      const retried = normalize(extractJson(retryRaw), practiceTarget, userText)
-      if (retried.mode === 'practice' && retried.correctedSentence) {
-        normalized = retried
-      }
-    } catch {
-      /* fall through to local fix */
-    }
-    if (normalized.mode !== 'practice') {
-      const local = localGrammarFix(userText)
-      if (local) {
-        normalized = {
-          reply: `Almost. Please say: ${local} Now you try.`,
-          mode: 'practice',
-          correctedSentence: local,
-          hadCorrection: true,
-        }
+    const local = localGrammarFix(userText)
+    if (local) {
+      normalized = {
+        reply: `Almost. Please say: ${local} Now you try.`,
+        mode: 'practice',
+        correctedSentence: local,
+        hadCorrection: true,
       }
     }
   }
 
-  // If Yappy reused an old question, regenerate once with a hard ban
+  // A repeated question is replaced locally. No second model call.
   if (normalized.mode === 'chat' && !practiceTarget) {
     const newQs = extractQuestions(normalized.reply)
     const reused = newQs.find((q) => isQuestionAlreadyAsked(q, asked))
     if (reused) {
-      try {
-        const retryRaw = await generateViaProxy(
-          buildPrompt(
-            `CRITICAL RETRY: your previous question was a REPEAT of "${reused}". ` +
-              `Ask a completely different NEW question about "${focusLabel || topic.title}". ` +
-              'Do not reuse any item from ASKED THIS CALL.',
-          ),
-          { callType: 'conversation', userText },
-        )
-        const retried = normalize(extractJson(retryRaw), practiceTarget, userText)
-        const retryQs = extractQuestions(retried.reply)
-        const stillBad = retryQs.some((q) => isQuestionAlreadyAsked(q, asked))
-        if (!stillBad) {
-          normalized = retried
-        } else {
-          normalized = {
-            reply: `That is interesting. Tell me one new thing about ${focusLabel || topic.title}.`,
-            mode: 'chat',
-            correctedSentence: null,
-            hadCorrection: false,
-          }
-        }
-      } catch {
-        normalized = {
-          reply: `Okay. What is one more simple detail about ${focusLabel || topic.title}?`,
-          mode: 'chat',
-          correctedSentence: null,
-          hadCorrection: false,
-        }
-      }
-    }
-  }
-
-  // A correct repeat must praise AND ask the next question in the same turn.
-  if (practiceTarget && practiceAttempts < 3 && normalized.mode === 'chat' && !replyHasQuestion(normalized.reply)) {
-    try {
-      const retryRaw = await generateViaProxy(
-        buildPrompt(
-          'CRITICAL: they just said the corrected sentence well enough. ' +
-            'Praise in one short new phrase, then ask ONE new lesson question in the SAME reply. ' +
-            'The reply MUST end with a question mark. mode must be "chat". Do not ask them to repeat again.',
-        ),
-        { callType: 'conversation', userText },
-      )
-      const retried = normalize(extractJson(retryRaw), practiceTarget, userText)
-      if (retried.mode === 'chat' && replyHasQuestion(retried.reply)) {
-        normalized = retried
-      }
-    } catch {
-      /* use the local question below */
-    }
-    if (!replyHasQuestion(normalized.reply)) {
       normalized = {
-        reply: praiseThenQuestion(normalized.reply, questionAfterPractice(topic, messages)),
+        reply: praiseThenQuestion('That is interesting.', questionAfterPractice(topic, messages)),
         mode: 'chat',
         correctedSentence: null,
         hadCorrection: false,
       }
+    }
+  }
+
+  // Praise without a question gets the next lesson question locally.
+  if (practiceTarget && practiceAttempts < 3 && normalized.mode === 'chat' && !replyHasQuestion(normalized.reply)) {
+    normalized = {
+      reply: praiseThenQuestion(normalized.reply, questionAfterPractice(topic, messages)),
+      mode: 'chat',
+      correctedSentence: null,
+      hadCorrection: false,
     }
   }
 
@@ -1131,7 +1109,7 @@ export async function converseTurn(params: {
     const looksLikeWords = userText.trim().split(/\s+/).filter(Boolean).length >= 2
     if (!looksLikeWords || !isSensibleCorrection(userText, normalized.correctedSentence)) {
       normalized = {
-        reply: 'Sorry, I did not catch that. Please say it again in simple words.',
+        reply: 'Sorry, I did not catch that. Can you say that one more time?',
         mode: 'chat',
         correctedSentence: null,
         hadCorrection: false,
@@ -1142,7 +1120,7 @@ export async function converseTurn(params: {
   // Hard stop: after 3 practice tries, model the sentence once, then continue the lesson
   if (practiceTarget && practiceAttempts >= 3) {
     return {
-      reply: `Good try. Listen once more: ${practiceTarget} Okay — let's continue. Tell me one more simple detail about ${topic.title}.`,
+      reply: `Good try. Listen once more: ${practiceTarget} Okay — let's continue. ${questionAfterPractice(topic, messages)}`,
       mode: 'chat',
       correctedSentence: null,
       hadCorrection: false,
@@ -1152,14 +1130,14 @@ export async function converseTurn(params: {
   // If an absurd practice target somehow stayed active, force chat next
   if (practiceTarget && ABSURD_CORRECTION.test(practiceTarget) && normalized.mode === 'practice') {
     return {
-      reply: 'Okay. Tell me more about your work or studies in simple words.',
+      reply: 'Okay. What do you do in your work or studies?',
       mode: 'chat',
       correctedSentence: null,
       hadCorrection: false,
     }
   }
 
-  return normalized
+  return ensureChatQuestion(normalized, topic, messages)
 }
 
 export function friendlyApiError(err: unknown): string {

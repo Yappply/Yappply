@@ -48,9 +48,9 @@ function clamp1to5(n: number): number {
   return Math.max(1, Math.min(5, Math.round(n)))
 }
 
-/** Clarity from average speech confidence. */
+/** Clarity from average speech confidence. Neutral when the transcriber did not return one. */
 function scoreClarity(confidences: number[]): number {
-  if (!confidences.length) return 1
+  if (!confidences.length) return 3
   const avg = confidences.reduce((a, b) => a + b, 0) / confidences.length
   if (avg >= 0.93) return 5
   if (avg >= 0.86) return 4
@@ -76,7 +76,12 @@ function scorePronunciation(
   practiceExhausted: number,
   turns: number,
 ): number {
-  if (!confidences.length) return 1
+  if (!confidences.length) {
+    let score = 4
+    if (practiceExhausted > 0) score -= 1
+    if (practiceExhausted > 1 && turns > 0) score -= 1
+    return clamp1to5(score)
+  }
   const low = confidences.filter((c) => c < 0.7).length / confidences.length
   const avg = confidences.reduce((a, b) => a + b, 0) / confidences.length
   let score = 5

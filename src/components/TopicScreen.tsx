@@ -17,7 +17,7 @@ export function TopicScreen({ level, onPick, onChangeSettings }: Props) {
           <h1>30 easy lessons with Yappy</h1>
           <p className="lede">
             Start with Lesson 1. Each lesson invites you to speak and tell real stories from your life
-            so you can practice English. Each call can last up to 30 minutes.
+            so you can practice English. Each call can last up to 20 minutes.
           </p>
         </div>
         <button type="button" className="btn ghost" onClick={onChangeSettings}>

@@ -8,7 +8,7 @@ const usageEventSchema = new mongoose.Schema(
     turnIndex: { type: Number, default: 0 },
     callType: {
       type: String,
-      enum: ['conversation', 'correction', 'scoring', 'greeting', 'tts', 'warm', 'other'],
+      enum: ['conversation', 'correction', 'scoring', 'greeting', 'tts', 'transcribe', 'warm', 'other'],
       default: 'conversation',
       index: true,
     },

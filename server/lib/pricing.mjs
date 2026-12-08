@@ -1,7 +1,9 @@
 import { ModelPricing } from '../models/ModelPricing.mjs'
 
 const FALLBACK = {
-  'gemini-3.5-flash-lite': { input: 0.3, output: 2.5, cached: 0 },
+  'gemini-3.5-transcribe': { input: 2, output: 12, cached: 0 },
+  'gemini-3.5-transcribe-live': { input: 2, output: 12, cached: 0 },
+  'gemini-3.5-flash-lite': { input: 0.3, output: 2.5, cached: 0.03 },
   'gemini-3.8-flash': { input: 0.75, output: 3.75, cached: 0 },
   'gemini-3.6-flash': { input: 0.75, output: 3.75, cached: 0 },
   'gemini-3.8-flash-lite-tts': { input: 0.5, output: 6.0, cached: 0 },
@@ -11,17 +13,24 @@ const FALLBACK = {
 let cache = { at: 0, rows: [] }
 
 export async function seedModelPricing() {
-  const count = await ModelPricing.countDocuments()
-  if (count > 0) return
   const now = new Date()
-  const docs = Object.entries(FALLBACK).map(([model, rates]) => ({
-    model,
-    inputPerMillionUsd: rates.input,
-    outputPerMillionUsd: rates.output,
-    cachedPerMillionUsd: rates.cached,
-    effectiveFrom: now,
-  }))
-  await ModelPricing.insertMany(docs)
+  const existing = new Set(
+    (await ModelPricing.find().select('model').lean()).map((row) => row.model),
+  )
+  const docs = Object.entries(FALLBACK)
+    .filter(([model]) => !existing.has(model))
+    .map(([model, rates]) => ({
+      model,
+      inputPerMillionUsd: rates.input,
+      outputPerMillionUsd: rates.output,
+      cachedPerMillionUsd: rates.cached,
+      effectiveFrom: now,
+    }))
+  if (docs.length) await ModelPricing.insertMany(docs)
+  await ModelPricing.updateMany(
+    { model: 'gemini-3.5-flash-lite', cachedPerMillionUsd: { $in: [0, null] } },
+    { $set: { cachedPerMillionUsd: 0.03 } },
+  )
   cache = { at: 0, rows: [] }
 }
 
@@ -68,7 +77,8 @@ export async function costFromUsage(model, usage = {}, at = new Date()) {
   const parsed = parseUsageMetadata(usage)
   const rates = await ratesForModel(model, at)
   const billableOutput = parsed.outputTokens + parsed.thinkingTokens
-  const inputCostUsd = (parsed.inputTokens / 1_000_000) * rates.input
+  const freshInput = Math.max(0, parsed.inputTokens - parsed.cachedTokens)
+  const inputCostUsd = (freshInput / 1_000_000) * rates.input
   const outputCostUsd = (billableOutput / 1_000_000) * rates.output
   const cachedCostUsd = (parsed.cachedTokens / 1_000_000) * rates.cached
   const costUsd = inputCostUsd + outputCostUsd + cachedCostUsd

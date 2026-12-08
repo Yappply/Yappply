@@ -19,6 +19,9 @@ export const TRANSCRIBE_MODELS = [
   'gemini-3.5-flash-lite',
 ]
 
+/** Lesson hearing uses only the dedicated transcriber. Flash models invent words. */
+export const LESSON_TRANSCRIBE_MODEL = 'gemini-3.5-transcribe'
+
 /** Verified TTS models — lite first for latency. */
 export const TTS_MODELS = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts']
 
@@ -87,6 +90,20 @@ async function geminiGenerateContent(apiKey, model, body) {
   return json
 }
 
+function transcriptFromLessonResponse(json) {
+  const parts = json?.candidates?.[0]?.content?.parts
+  if (!Array.isArray(parts)) return ''
+  const bits = []
+  for (const part of parts) {
+    const spoken = part?.audioTranscription?.text || part?.audio_transcription?.text
+    const text = typeof part?.text === 'string' ? part.text.trim() : ''
+    const chosen =
+      typeof spoken === 'string' && spoken.trim() ? spoken.trim() : text
+    if (chosen && !bits.includes(chosen)) bits.push(chosen)
+  }
+  return cleanTranscript(bits.join(' '))
+}
+
 function extractText(json) {
   const parts = json?.candidates?.[0]?.content?.parts
   if (!Array.isArray(parts)) return ''
@@ -94,6 +111,35 @@ function extractText(json) {
     .map((p) => (typeof p?.text === 'string' ? p.text : ''))
     .join('')
     .trim()
+}
+
+const systemCaches = new Map()
+
+async function explicitSystemCache(apiKey, model, systemInstruction) {
+  const now = Date.now()
+  const hit = systemCaches.get(model)
+  if (hit && hit.text === systemInstruction && hit.expireAt > now + 60_000) return hit.name
+
+  const res = await fetch(`${GEMINI_BASE}/cachedContents`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
+    body: JSON.stringify({
+      model: `models/${model}`,
+      systemInstruction: { parts: [{ text: systemInstruction }] },
+      ttl: '3600s',
+    }),
+  })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok || !json?.name) return null
+  systemCaches.set(model, {
+    name: json.name,
+    text: systemInstruction,
+    expireAt: now + 55 * 60 * 1000,
+  })
+  return json.name
 }
 
 export async function generateText(apiKey, { systemInstruction, prompt, generationConfig }) {
@@ -107,11 +153,26 @@ export async function generateText(apiKey, { systemInstruction, prompt, generati
   }
 
   for (const model of TEXT_MODELS) {
-    const body = {
+    let cachedName = null
+    if (model === TEXT_MODELS[0] && systemInstruction) {
+      try {
+        cachedName = await explicitSystemCache(apiKey, model, systemInstruction)
+      } catch {
+        cachedName = null
+      }
+    }
+    const freshBody = {
       systemInstruction: { parts: [{ text: systemInstruction }] },
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: config,
     }
+    const body = cachedName
+      ? {
+          cachedContent: cachedName,
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: config,
+        }
+      : freshBody
 
     try {
       const json = await geminiGenerateContent(apiKey, model, body)
@@ -120,10 +181,21 @@ export async function generateText(apiKey, { systemInstruction, prompt, generati
       return { text, model, usage: json?.usageMetadata || {} }
     } catch (err) {
       lastError = err
-      if (isMissingModel(err)) continue
-      if (!isRetryable(err)) throw err
+      if (cachedName) {
+        systemCaches.delete(model)
+        try {
+          const json = await geminiGenerateContent(apiKey, model, freshBody)
+          const text = extractText(json)
+          if (!text) throw new Error('Empty model response')
+          return { text, model, usage: json?.usageMetadata || {} }
+        } catch (err2) {
+          lastError = err2
+        }
+      }
+      if (isMissingModel(lastError)) continue
+      if (!isRetryable(lastError)) throw lastError
       try {
-        const json = await geminiGenerateContent(apiKey, model, body)
+        const json = await geminiGenerateContent(apiKey, model, freshBody)
         const text = extractText(json)
         if (!text) throw new Error('Empty model response')
         return { text, model, usage: json?.usageMetadata || {} }
@@ -251,6 +323,58 @@ export async function transcribeAudio(
   throw lastError instanceof Error ? lastError : new Error('Transcription failed')
 }
 
+/**
+ * Lesson turns: verbatim transcript from gemini-3.5-transcribe only.
+ * Does not fall back to a chat model, which can invent words the learner never said.
+ */
+export async function transcribeLessonAudio(
+  apiKey,
+  { audioBase64, mimeType = 'audio/webm', languageCodes = ['en-US'] },
+) {
+  const data = String(audioBase64 || '').replace(/^data:[^;]+;base64,/, '').trim()
+  if (!data) throw new Error('Missing audio')
+  const bytes = Buffer.from(data, 'base64')
+  if (!bytes.length) {
+    return { transcript: '', model: LESSON_TRANSCRIBE_MODEL, usage: {} }
+  }
+
+  const mime = normalizeAudioMime(mimeType)
+  // Audio only. A text instruction makes this model skip the recording and return nothing.
+  const body = {
+    contents: [
+      {
+        role: 'user',
+        parts: [{ inlineData: { mimeType: mime, data } }],
+      },
+    ],
+    generationConfig: {
+      maxOutputTokens: 2048,
+      audioTranscriptionConfig: {
+        languageCodes,
+        mode: 'VERBATIM',
+      },
+    },
+  }
+
+  let lastError
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const json = await geminiGenerateContent(apiKey, LESSON_TRANSCRIBE_MODEL, body)
+      const usage = json?.usageMetadata || {}
+      return {
+        transcript: transcriptFromLessonResponse(json),
+        model: LESSON_TRANSCRIBE_MODEL,
+        usage,
+      }
+    } catch (err) {
+      lastError = err
+      if (!isRetryable(err) || attempt === 1) break
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error('Transcription failed')
+}
+
 function isWav(bytes) {
   return (
     bytes.length >= 12 &&
@@ -300,6 +424,108 @@ export function normalizeAudioBytes(bytes, mimeType = '') {
   return { bytes, mime: mimeType || 'audio/wav' }
 }
 
+function ttsRequestBody(text) {
+  return {
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          {
+            text,
+            speech_metadata: { style: LUCY_SPEECH_STYLE },
+          },
+        ],
+      },
+    ],
+    generationConfig: {
+      responseModalities: ['AUDIO'],
+      speechConfig: {
+        voiceConfig: { voice: LUCY_VOICE },
+      },
+    },
+  }
+}
+
+function pcmFromPart(part) {
+  const b64 = part?.inlineData?.data ?? part?.inline_data?.data
+  if (!b64) return null
+  return Buffer.from(b64, 'base64')
+}
+
+/**
+ * Stream raw 24 kHz 16-bit PCM as Gemini synthesizes it.
+ * The first chunk is enough to start playback.
+ */
+export async function streamSpeechPcm(apiKey, text, onChunk) {
+  const clean = text.trim()
+  if (!clean) throw new Error('Nothing to speak')
+
+  let lastError
+  for (const model of TTS_MODELS) {
+    try {
+      const res = await fetch(
+        `${GEMINI_BASE}/models/${model}:streamGenerateContent?alt=sse`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify(ttsRequestBody(clean)),
+        },
+      )
+      if (!res.ok) {
+        const errText = await res.text()
+        throw new Error(errText.slice(0, 300) || `TTS HTTP ${res.status}`)
+      }
+      const usage = await readTtsSse(res, onChunk)
+      return { model, usage }
+    } catch (err) {
+      lastError = err
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('TTS failed')
+}
+
+async function readTtsSse(res, onChunk) {
+  const reader = res.body?.getReader()
+  if (!reader) throw new Error('TTS stream missing')
+  const decoder = new TextDecoder()
+  let buf = ''
+  let usage = {}
+  let bytes = 0
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buf += decoder.decode(value, { stream: true }).replace(/\r/g, '')
+    let split = buf.indexOf('\n\n')
+    while (split !== -1) {
+      const block = buf.slice(0, split)
+      buf = buf.slice(split + 2)
+      const data = block
+        .split('\n')
+        .filter((line) => line.startsWith('data:'))
+        .map((line) => line.slice(5).trim())
+        .join('\n')
+      if (data && data !== '[DONE]') {
+        const json = JSON.parse(data)
+        if (json?.usageMetadata) usage = json.usageMetadata
+        const parts = json?.candidates?.[0]?.content?.parts || []
+        for (const part of parts) {
+          const pcm = pcmFromPart(part)
+          if (pcm?.length) {
+            bytes += pcm.length
+            onChunk(pcm)
+          }
+        }
+      }
+      split = buf.indexOf('\n\n')
+    }
+  }
+  if (!bytes) throw new Error('TTS returned no audio')
+  return usage
+}
+
 export async function synthesizeSpeech(apiKey, text) {
   const clean = text.trim()
   if (!clean) throw new Error('Nothing to speak')
@@ -308,25 +534,7 @@ export async function synthesizeSpeech(apiKey, text) {
 
   for (const model of TTS_MODELS) {
     try {
-      const json = await geminiGenerateContent(apiKey, model, {
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: clean,
-                speech_metadata: { style: LUCY_SPEECH_STYLE },
-              },
-            ],
-          },
-        ],
-        generationConfig: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: { voice: LUCY_VOICE },
-          },
-        },
-      })
+      const json = await geminiGenerateContent(apiKey, model, ttsRequestBody(clean))
 
       const part = json?.candidates?.[0]?.content?.parts?.[0]
       const b64 = part?.inlineData?.data ?? part?.inline_data?.data

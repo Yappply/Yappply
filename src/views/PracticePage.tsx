@@ -97,7 +97,7 @@ export function PracticePage() {
         transcript: stats.transcript,
       })
       if (saved.sessionId) sessionId = saved.sessionId
-      if (saved.paused || (stats.endedReason !== 'timeup' && stats.durationMs < 30 * 60 * 1000)) {
+      if (saved.paused || (stats.endedReason !== 'timeup' && stats.durationMs < 20 * 60 * 1000)) {
         clearPracticeContext()
         router.replace('/lessons')
         return

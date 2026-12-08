@@ -79,7 +79,7 @@ async function prepare() {
         $set: {
           sessionsPerDay: 1,
           speakingMinutesPerDay: 30,
-          sessionLengthMin: 30,
+          sessionLengthMin: 20,
           geminiCallsPerSession: 400,
         },
         $setOnInsert: { key: 'default' },

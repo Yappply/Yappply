@@ -35,7 +35,7 @@ export function SetupScreen({ initialLevel, keyReady, onReady, onRecheck }: Prop
         <h1>Practice English with Yappy.</h1>
         <p className="lede">
           Thirty beginner lessons. Yappy uses simple words and short sentences. Each call can last up
-          to 30 minutes — hang up any time you want.
+          to 20 minutes — hang up any time you want.
         </p>
 
         {!keyReady ? (
@@ -99,7 +99,7 @@ export function SetupScreen({ initialLevel, keyReady, onReady, onRecheck }: Prop
         <ul className="setup-perks">
           <li>Lesson 1: introduce yourself at work, school, or class</li>
           <li>Tell real stories — Yappy asks questions and helps gently</li>
-          <li>Hang up any time — max 30 minutes per call</li>
+          <li>Hang up any time — max 20 minutes per call</li>
         </ul>
       </div>
     </div>

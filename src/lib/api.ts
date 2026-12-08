@@ -1,5 +1,23 @@
 const TOKEN_KEY = 'speakora_token'
 
+/** Dev serves the page on 5173 and the API on 3001. Streaming bypasses the Next rewrite. */
+export function directApiUrl(path: string) {
+  if (typeof window === 'undefined') return path
+  if (window.location.port === '5173') {
+    const proto = window.location.protocol
+    return `${proto}//${window.location.hostname}:3001${path}`
+  }
+  return path
+}
+
+export function lessonLiveUrl() {
+  const httpUrl = directApiUrl('/api/lesson-live')
+  if (httpUrl.startsWith('https://')) return `wss://${httpUrl.slice('https://'.length)}`
+  if (httpUrl.startsWith('http://')) return `ws://${httpUrl.slice('http://'.length)}`
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  return `${proto}//${window.location.host}/api/lesson-live`
+}
+
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY)
 }

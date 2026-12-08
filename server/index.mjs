@@ -1,4 +1,6 @@
+import http from 'node:http'
 import { app, ensureReady, resolveGeminiNote, startBackgroundJobs } from './app.mjs'
+import { attachLessonLive } from './lessonLive.mjs'
 
 const port = Number(process.env.PORT || 3001)
 const webPort = Number(process.env.WEB_PORT || 5173)
@@ -17,7 +19,9 @@ async function start() {
 
   startBackgroundJobs()
 
-  app.listen(port, () => {
+  const server = http.createServer(app)
+  attachLessonLive(server)
+  server.listen(port, () => {
     console.log(`Yappply API on http://localhost:${port}`)
     console.log(`Open the app at http://localhost:${webPort}`)
     console.log(resolveGeminiNote())

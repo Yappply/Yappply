@@ -126,7 +126,7 @@ export function ResultsPage() {
           <h1>{payload.lessonTitle}</h1>
           <p>
             {payload.endedReason === 'timeup'
-              ? 'Your 30 minutes are up. Here is your full speaking report.'
+              ? 'Your 20 minutes are up. Here is your full speaking report.'
               : 'You ended the call. Here is your full speaking report.'}
           </p>
         </div>

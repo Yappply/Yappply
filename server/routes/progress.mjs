@@ -5,7 +5,7 @@ import { UserProgress } from '../models/UserProgress.mjs'
 import { PracticeSession } from '../models/PracticeSession.mjs'
 import { UsageEvent } from '../models/UsageEvent.mjs'
 import { DailyUserUsage } from '../models/DailyUserUsage.mjs'
-import { checkPracticeAllowed } from '../lib/limits.mjs'
+import { CALL_LIMIT_MS, checkPracticeAllowed, dailyPracticeGate } from '../lib/limits.mjs'
 import {
   buildLessonAccess,
   checkLessonStartAllowed,
@@ -13,7 +13,6 @@ import {
 } from '../lib/lessonAccess.mjs'
 import {
   resolveRequestTimeZone,
-  startOfZonedDay,
   zonedDateString,
 } from '../lib/timeZones.mjs'
 import {
@@ -391,15 +390,11 @@ router.get('/summary', requireAuth, async (req, res) => {
           )
         : null
 
-    const dayStart = startOfZonedDay(new Date(), timeZone)
-    const todaySessionCount = await PracticeSession.countDocuments({
-      userId: req.user._id,
-      createdAt: { $gte: dayStart },
-      isTest: { $ne: true },
-    })
-    const practicedToday = todaySessionCount > 0 || progress.lastPracticeDate === todayLocal
+    const gate = await dailyPracticeGate(req.user, timeZone, progress.lastPracticeDate)
+    const practicedToday = gate.practicedToday
     const lessonAccess = buildLessonAccess(progress.lessonStats, {
       practicedToday,
+      sessionsRemainingToday: gate.sessionsRemainingToday,
       totalLessons: isTrialUser(req.user) ? 1 : TOTAL_LESSONS,
       timeZone,
     })
@@ -477,11 +472,26 @@ router.get('/summary', requireAuth, async (req, res) => {
   }
 })
 
-const LECTURE_MS = 30 * 60 * 1000
+const LECTURE_MS = CALL_LIMIT_MS
+
+function usedLectureMs(session) {
+  if (session.callDeadlineAt) {
+    const left = new Date(session.callDeadlineAt).getTime() - Date.now()
+    return Math.min(LECTURE_MS, Math.max(0, LECTURE_MS - left))
+  }
+  if (session.status === 'paused') return Math.min(LECTURE_MS, session.durationMs || 0)
+  if (session.startedAt) {
+    return Math.min(
+      LECTURE_MS,
+      Math.max(session.durationMs || 0, Date.now() - new Date(session.startedAt).getTime()),
+    )
+  }
+  return Math.min(LECTURE_MS, session.durationMs || 0)
+}
 
 function resumePayload(session) {
   return {
-    durationMs: session.durationMs || 0,
+    durationMs: usedLectureMs(session),
     turns: session.turns || 0,
     corrections: session.corrections || 0,
     practiceSuccesses: session.practiceSuccesses || 0,
@@ -529,6 +539,11 @@ router.post('/sessions/start', requireAuth, async (req, res) => {
     const open = await findResumableSession(req.user._id, lessonId)
     if (open) {
       if (open.status === 'completed' || open.endedAt) open.progressCounted = true
+      const used = usedLectureMs(open)
+      const left = Math.max(0, LECTURE_MS - used)
+      if (open.status === 'paused' || !open.callDeadlineAt) {
+        open.callDeadlineAt = new Date(Date.now() + left)
+      }
       open.status = 'active'
       open.completed = false
       await open.save()
@@ -550,17 +565,11 @@ router.post('/sessions/start', requireAuth, async (req, res) => {
     }
 
     const progress = await getOrCreateProgress(req.user._id)
-    const dayStart = startOfZonedDay(new Date(), timeZone)
-    const todayLocal = zonedDateString(new Date(), timeZone)
-    const todaySessions = await PracticeSession.countDocuments({
-      userId: req.user._id,
-      createdAt: { $gte: dayStart },
-      isTest: { $ne: true },
-    })
+    const gate = await dailyPracticeGate(req.user, timeZone, progress.lastPracticeDate)
     const lessonDenied = checkLessonStartAllowed(req.user, {
       lessonNumber,
       lessonStats: progress.lessonStats,
-      practicedToday: todaySessions > 0 || progress.lastPracticeDate === todayLocal,
+      practicedToday: gate.practicedToday,
       timeZone,
     })
     if (lessonDenied) {
@@ -579,6 +588,7 @@ router.post('/sessions/start', requireAuth, async (req, res) => {
       lessonTitle,
       status: 'active',
       startedAt: new Date(),
+      callDeadlineAt: new Date(Date.now() + LECTURE_MS),
     })
     res.status(201).json({ sessionId: session._id.toString() })
   } catch (err) {
@@ -622,15 +632,17 @@ router.post('/sessions', requireAuth, async (req, res) => {
     if (pausing && existingId && mongoose.isValidObjectId(existingId)) {
       const paused = await PracticeSession.findOne({ _id: existingId, userId: req.user._id })
       if (paused && paused.status !== 'completed') {
+        const used = Math.max(durationMs, usedLectureMs(paused))
         paused.status = 'paused'
-        paused.durationMs = durationMs
-        paused.durationSec = Math.round(durationMs / 1000)
+        paused.durationMs = used
+        paused.durationSec = Math.round(used / 1000)
         paused.turns = turns
         paused.turnCount = turns
         paused.corrections = corrections
         paused.practiceSuccesses = practiceSuccesses
         paused.maxStreak = maxStreak
         paused.completed = false
+        paused.callDeadlineAt = null
         paused.endedReason = 'hangup'
         paused.endReason = 'hung_up'
         paused.transcript = transcript.map((t, i) => ({

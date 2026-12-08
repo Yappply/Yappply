@@ -72,7 +72,7 @@ export function LessonsPage() {
           <p>
             {trial
               ? 'Trial access includes the Introduction lesson only.'
-              : 'One 30-minute call per day. Finish a lesson, then the next unlocks when the day changes.'}
+              : 'One 20-minute call per day. Finish a lesson, then the next unlocks when the day changes.'}
           </p>
         </header>
 

@@ -445,7 +445,7 @@ export function DashboardPage() {
                           ? 100
                           : Math.min(
                               99,
-                              Math.round(((lesson.totalDurationMs || 0) / (30 * 60 * 1000)) * 100),
+                              Math.round(((lesson.totalDurationMs || 0) / (20 * 60 * 1000)) * 100),
                             )
                         return (
                           <li key={lesson.lessonId}>
@@ -489,7 +489,7 @@ export function DashboardPage() {
                     <strong>Keep speaking with Yappy</strong>
                     <p>
                       {remaining == null
-                        ? 'Start a plan to unlock your daily 30-minute call.'
+                        ? 'Start a plan to unlock your daily 20-minute call.'
                         : remaining === 0
                           ? 'Your plan ended. Renew to continue daily practice.'
                           : `${remaining} day${remaining === 1 ? '' : 's'} left on your plan.`}

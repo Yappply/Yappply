@@ -70,7 +70,7 @@ export function limitModalCopy(code?: string): { title: string; message: string 
       return {
         title: 'This lecture is locked',
         message:
-          'Only one lesson is open at a time. Complete the current lecture (full 30 minutes). The next one unlocks when your local day changes.',
+          'Only one lesson is open at a time. Complete the current lecture (full 20 minutes). The next one unlocks when your local day changes.',
       }
     case 'sessions_day':
     case 'minutes_day':

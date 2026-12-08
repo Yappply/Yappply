@@ -43,7 +43,7 @@ export function YappplyLanding() {
           <div className="wrap hero-grid">
             <div>
               <span className="pill dot hero-eyebrow">
-                <span className="hero-eyebrow-full">A new topic every day · 30 minutes with Yappy</span>
+                <span className="hero-eyebrow-full">A new topic every day · 20 minutes with Yappy</span>
                 <span className="hero-eyebrow-short">Daily · 30 min with Yappy</span>
               </span>
               <h1>
@@ -63,7 +63,7 @@ export function YappplyLanding() {
                 it.
               </h1>
               <p className="hero-sub">
-                Talk out loud with Yappy, your AI speaking buddy, for 30 minutes every day. You get
+                Talk out loud with Yappy, your AI speaking buddy, for 20 minutes every day. You get
                 corrected as you go, and after every call you get a full report on your grammar,
                 clarity, pronunciation and vocabulary.
               </p>
@@ -230,7 +230,7 @@ export function YappplyLanding() {
             <div className="head center">
               <span className="pill dot">How it works</span>
               <h2>
-                One topic. 30 minutes. <em className="s">Every day.</em>
+                One topic. 20 minutes. <em className="s">Every day.</em>
               </h2>
               <p>
                 No videos, no grammar drills. Just you and Yappy, talking out loud about real-life
@@ -321,7 +321,7 @@ export function YappplyLanding() {
                     />
                   </svg>
                 </div>
-                <h3>Talk with Yappy for 30 minutes</h3>
+                <h3>Talk with Yappy for 20 minutes</h3>
                 <p>
                   A real voice conversation in your browser. Yappy asks, listens, follows up and
                   keeps it going.
@@ -446,7 +446,7 @@ export function YappplyLanding() {
                 A full report on <em className="s">how you speak.</em>
               </h2>
               <p className="muted" style={{ fontSize: '1.18rem', marginTop: '1.1rem' }}>
-                Not just &quot;good job&quot;. After each 30-minute session you see exactly what went
+                Not just &quot;good job&quot;. After each 20-minute session you see exactly what went
                 well, what went wrong, and what to say instead.
               </p>
               <ul className="ticks">
@@ -667,7 +667,7 @@ export function YappplyLanding() {
                 Real conversations you&apos;ll <em className="s">actually have.</em>
               </h2>
               <p>
-                Each topic is a 30-minute conversation with Yappy. They start easy and build up to
+                Each topic is a 20-minute conversation with Yappy. They start easy and build up to
                 longer, more confident chats.
               </p>
             </div>
@@ -704,7 +704,7 @@ export function YappplyLanding() {
                   feature: 'Speak out loud every day',
                   tutors: 'Only during class',
                   apps: 'Rarely',
-                  us: '30 minutes daily',
+                  us: '20 minutes daily',
                 },
                 {
                   feature: 'Mistakes corrected in the moment',
@@ -767,7 +767,7 @@ export function YappplyLanding() {
                 <div className="per">per month</div>
                 <ul>
                   <li>A new topic every day</li>
-                  <li>30-minute daily call with Yappy</li>
+                  <li>20-minute daily call with Yappy</li>
                   <li>Live corrections</li>
                   <li>Full report after every call</li>
                   <li>Progress dashboard</li>
@@ -808,7 +808,7 @@ export function YappplyLanding() {
               </article>
             </div>
             <p className="all-plans">
-              All plans: one topic a day, a 30-minute daily call, live corrections, full reports and
+              All plans: one topic a day, a 20-minute daily call, live corrections, full reports and
               your dashboard.
             </p>
           </div>
@@ -858,7 +858,7 @@ export function YappplyLanding() {
               <details>
                 <summary>How does a day on Yappply work?</summary>
                 <p>
-                  Each day you get one topic. You have a 30-minute voice call with Yappy about it.
+                  Each day you get one topic. You have a 20-minute voice call with Yappy about it.
                   When you finish, you get your report, and your next topic unlocks the following
                   day.
                 </p>
@@ -886,9 +886,9 @@ export function YappplyLanding() {
                 </p>
               </details>
               <details>
-                <summary>Can I talk for more than 30 minutes a day?</summary>
+                <summary>Can I talk for more than 20 minutes a day?</summary>
                 <p>
-                  Each day gives you one 30-minute session on that day&apos;s topic. Short daily
+                  Each day gives you one 20-minute session on that day&apos;s topic. Short daily
                   practice builds the habit faster than one long session a week.
                 </p>
               </details>
@@ -939,7 +939,7 @@ export function YappplyLanding() {
               <h2>
                 Your next English conversation starts <em className="s">today.</em>
               </h2>
-              <p>30 minutes a day with Yappy. A full report every time.</p>
+              <p>20 minutes a day with Yappy. A full report every time.</p>
               <Link href="/login" className="btn btn-lime">
                 Start daily practice
                 <svg viewBox="0 0 24 24" aria-hidden>

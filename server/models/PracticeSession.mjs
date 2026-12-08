@@ -74,6 +74,8 @@ const practiceSessionSchema = new mongoose.Schema(
     promptVersion: { type: String, default: 'v1' },
     isTest: { type: Boolean, default: false },
     startedAt: { type: Date, default: Date.now },
+    /** Wall-clock end of the 20-minute call. Cleared while the call is paused. */
+    callDeadlineAt: { type: Date },
     endedAt: { type: Date },
   },
   { timestamps: true },

@@ -21,9 +21,9 @@ const instrument = Instrument_Serif({
 })
 
 export const metadata: Metadata = {
-  title: 'Yappply — Talk to Yappy for 30 minutes a day and speak English with confidence',
+  title: 'Yappply — Talk to Yappy for 20 minutes a day and speak English with confidence',
   description:
-    'Talk out loud with Yappy, your AI speaking buddy, for 30 minutes every day. Get corrected as you go, and a full report after every call.',
+    'Talk out loud with Yappy, your AI speaking buddy, for 20 minutes every day. Get corrected as you go, and a full report after every call.',
   icons: {
     icon: [{ url: '/favicon.ico' }, { url: '/favicon.svg', type: 'image/svg+xml' }],
   },

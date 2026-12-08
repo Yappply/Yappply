@@ -46,7 +46,7 @@ export function LandingFooter() {
       <div className="wrap">
         <div className="foot-top">
           <p style={{ maxWidth: '36ch' }}>
-            Yappply helps you speak English with confidence, one 30-minute conversation at a time.
+            Yappply helps you speak English with confidence, one 20-minute conversation at a time.
           </p>
           <nav aria-label="Footer">
             <a href="/#how">How it works</a>

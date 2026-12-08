@@ -5,8 +5,8 @@ import {
 } from './timeZones.mjs'
 import { isTrialUser } from './trialUser.mjs'
 
-/** One full 30-minute call completes a lesson (slight buffer for timer drift). */
-export const LESSON_COMPLETE_MS = 28 * 60 * 1000
+/** One full 20-minute call completes a lesson (slight buffer for timer drift). */
+export const LESSON_COMPLETE_MS = 18 * 60 * 1000
 
 export { zonedDateString, nextZonedMidnight, normalizeTimeZone }
 
@@ -23,7 +23,7 @@ export function isLessonCompletedEnough(durationMs, endedReason = '') {
   const ms = Math.max(0, Number(durationMs) || 0)
   if (ms >= LESSON_COMPLETE_MS) return true
   const timeup = endedReason === 'timeup' || endedReason === 'time_limit'
-  return timeup && ms >= 25 * 60 * 1000
+  return timeup && ms >= 16 * 60 * 1000
 }
 
 /**
@@ -56,7 +56,7 @@ export function isLessonUnlocked(
 
 export function buildLessonAccess(
   lessonStats = [],
-  { practicedToday = false, totalLessons = 30, timeZone = 'UTC' } = {},
+  { practicedToday = false, sessionsRemainingToday, totalLessons = 30, timeZone = 'UTC' } = {},
 ) {
   const now = new Date()
   const tz = normalizeTimeZone(timeZone)
@@ -78,7 +78,12 @@ export function buildLessonAccess(
 
   return {
     practicedToday: Boolean(practicedToday),
-    sessionsRemainingToday: practicedToday ? 0 : 1,
+    sessionsRemainingToday:
+      typeof sessionsRemainingToday === 'number'
+        ? sessionsRemainingToday
+        : practicedToday
+          ? 0
+          : 1,
     unlockedLessonNumbers: unlocked,
     maxUnlockedLessonNumber: maxUnlocked,
     waitingForTomorrow,
@@ -137,7 +142,7 @@ export function checkLessonStartAllowed(
     return {
       statusCode: 403,
       error:
-        'This lecture is locked. Finish the current lesson (full 30 minutes). The next one unlocks when the day changes.',
+        'This lecture is locked. Finish the current lesson (full 20 minutes). The next one unlocks when the day changes.',
       code: 'lesson_locked',
       unlocksAt,
     }

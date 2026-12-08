@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChatMessage, Topic } from '../types'
-import { converseTurn, friendlyApiError, warmGemini } from '../lib/gemini'
+import { converseTurn, friendlyApiError, transcribeLessonAudio, warmGemini } from '../lib/gemini'
 import { getPracticeContext } from '../lib/practiceContext'
 import type { ResumeLecture } from '../lib/progress'
 import type { Level } from '../lib/storage'
 import type { RawSessionStats, TrackedMistake } from '../lib/scoring'
-import { useSpeechRecognition } from '../hooks/useSpeechRecognition'
+import { useLessonMic } from '../hooks/useLessonMic'
 import { useLucyVoice } from '../hooks/useLucyVoice'
 
 /** Max times the learner is asked to repeat one corrected sentence. */
@@ -33,21 +33,16 @@ interface Props {
   onSessionEnd?: (stats: CallSessionStats) => void | Promise<void>
 }
 
-/** Each lesson call may last at most 30 minutes. Learner can hang up earlier. */
-const MAX_CALL_MS = 30 * 60 * 1000
+/** Each lesson call may last at most 20 minutes. Learner can hang up earlier. */
+const MAX_CALL_MS = 20 * 60 * 1000
 
-function silenceForLevel(level: Level) {
-  switch (level) {
-    case 'beginner':
-      return 2800
-    case 'advanced':
-      return 1800
-    default:
-      return 2200
-  }
+/** Pause after the student stops. Long enough for a breath between phrases. */
+function silenceForLevel(_level: Level) {
+  return 2500
 }
 
-const MAX_LISTEN_MS = 90_000
+/** A turn ends at 45 seconds even if the student is still speaking. */
+const MAX_LISTEN_MS = 45_000
 
 type CallPhase = 'ready' | 'lucy' | 'your-turn' | 'listening' | 'thinking' | 'paused' | 'error'
 
@@ -77,9 +72,7 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
 
   const historyRef = useRef<ChatMessage[]>(messages)
   const messagesEndRef = useRef<HTMLDivElement | null>(null)
-  const listenPromiseRef = useRef<Promise<{ transcript: string; confidence: number } | null> | null>(
-    null,
-  )
+  const listenPromiseRef = useRef<Promise<{ base64: string; mimeType: string } | null> | null>(null)
   const lastSpeechAtRef = useRef(0)
   const listenStartedAtRef = useRef(0)
   const autoStoppingRef = useRef(false)
@@ -109,7 +102,7 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
   onCallStartRef.current = onCallStart
   const sessionIdRef = useRef<string | null>(null)
 
-  const speech = useSpeechRecognition()
+  const mic = useLessonMic()
   const lucy = useLucyVoice()
 
   useEffect(() => {
@@ -121,7 +114,7 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
     return () => {
       sessionAliveRef.current = false
       lucy.cancel()
-      speech.abort()
+      mic.abort()
       document.documentElement.style.overflow = prevHtmlOverflow
       document.body.style.overflow = prevBodyOverflow
     }
@@ -134,7 +127,7 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  }, [messages, speech.interim])
+  }, [messages])
 
   const pushMessage = useCallback((msg: ChatMessage) => {
     setMessages((prev) => {
@@ -168,7 +161,7 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
           corrections: statsRef.current.corrections,
           practiceSuccesses: statsRef.current.practiceSuccesses,
           maxStreak: statsRef.current.maxStreak,
-          completed: durationMs >= 28 * 60 * 1000 || endedReason === 'timeup',
+          completed: durationMs >= 18 * 60 * 1000 || endedReason === 'timeup',
           endedReason,
           confidences: [...statsRef.current.confidences],
           mistakes: [...statsRef.current.mistakes],
@@ -188,7 +181,7 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
         endingForTimeRef.current = false
         deadlineRef.current = null
         lucy.cancel()
-        speech.abort()
+        mic.abort()
         listenPromiseRef.current = null
         try {
           await onSessionEndRef.current?.(stats)
@@ -204,11 +197,11 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
       endingForTimeRef.current = false
       deadlineRef.current = null
       lucy.cancel()
-      speech.abort()
+      mic.abort()
       listenPromiseRef.current = null
       onBack()
     },
-    [lucy, onBack, speech],
+    [lucy, onBack, mic],
   )
 
   const endCall = useCallback(() => {
@@ -222,13 +215,13 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
     deadlineRef.current = null
     remainingRef.current = 0
     setRemainingMs(0)
-    speech.abort()
+    mic.abort()
     listenPromiseRef.current = null
     processingRef.current = false
     setPhase('lucy')
     setHint('Time is up — goodbye')
     const goodbye =
-      'Our thirty minutes are finished. Thank you for practicing with me today. Goodbye!'
+      'Our twenty minutes are finished. Thank you for practicing with me today. Goodbye!'
     pushMessage({ id: uid(), role: 'coach', text: goodbye })
     try {
       await lucy.speak(goodbye)
@@ -236,13 +229,17 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
       /* ignore */
     }
     await reportAndLeave('timeup')
-  }, [reportAndLeave, lucy, pushMessage, speech])
+  }, [reportAndLeave, lucy, pushMessage, mic])
 
   // Live countdown while call is active (pauses when call is paused)
   useEffect(() => {
     const callLive =
       phase !== 'ready' && phase !== 'error' && callStartedRef.current && !endingForTimeRef.current
     if (!callLive || phase === 'paused') return
+    if (deadlineRef.current && Date.now() >= deadlineRef.current) {
+      void hangUpForTime()
+      return
+    }
 
     const tick = window.setInterval(() => {
       if (!deadlineRef.current) return
@@ -257,8 +254,8 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
 
   const startListening = useCallback(() => {
     if (!sessionAliveRef.current || pausedRef.current) return
-    if (!speech.supported || processingRef.current) return
-    if (speech.listening) return
+    if (!mic.supported || processingRef.current) return
+    if (mic.listening) return
 
     lucy.cancel()
     autoStoppingRef.current = false
@@ -267,15 +264,15 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
     setPhase('listening')
     setHint(
       practiceTargetRef.current
-        ? `Say this: “${practiceTargetRef.current}” — tap mic when done`
-        : 'Your turn — take your time, then tap the mic when finished',
+        ? `Say this: “${practiceTargetRef.current}” — Yappy continues when you pause`
+        : 'Your turn — speak, then pause. Yappy continues. A turn ends after 45 seconds.',
     )
-    listenPromiseRef.current = speech.start({
+    listenPromiseRef.current = mic.start({
       onActivity: () => {
         lastSpeechAtRef.current = Date.now()
       },
     })
-  }, [speech, lucy])
+  }, [mic, lucy])
 
   startListeningRef.current = startListening
 
@@ -288,13 +285,13 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
       setRemainingMs(remainingRef.current)
     }
     lucy.cancel()
-    speech.abort()
+    mic.abort()
     listenPromiseRef.current = null
     autoStoppingRef.current = false
     processingRef.current = false
     setPhase('paused')
     setHint('Call paused — tap Resume when you are ready')
-  }, [lucy, phase, speech])
+  }, [lucy, phase, mic])
 
   const resumeCall = useCallback(() => {
     if (phase !== 'paused') return
@@ -371,6 +368,11 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
       remainingRef.current = remaining
       deadlineRef.current = Date.now() + remaining
       setRemainingMs(remaining)
+      if (remaining <= 0) {
+        setStarting(false)
+        await hangUpForTime()
+        return
+      }
       setStreak(resume?.maxStreak || 0)
       statsRef.current = {
         turns: resume?.turns || 0,
@@ -429,6 +431,10 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
     async (transcript: string, confidence?: number) => {
       const text = transcript.trim()
       if (!text || processingRef.current) return
+      if (deadlineRef.current && Date.now() >= deadlineRef.current) {
+        void hangUpForTime()
+        return
+      }
       processingRef.current = true
 
       const userMsg: ChatMessage = { id: uid(), role: 'user', text, confidence }
@@ -489,7 +495,7 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
                 expected: target,
               })
               response = {
-                reply: `Good try. Listen once more: ${target} Okay — let's continue. Tell me one more simple detail about ${topic.title}.`,
+                reply: `Good try. Listen once more: ${target} Okay — let's continue. What is one small detail about that?`,
                 mode: 'chat',
                 correctedSentence: null,
                 hadCorrection: false,
@@ -562,6 +568,11 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
         processingRef.current = false
         if (pausedRef.current || !sessionAliveRef.current) return
         const message = err instanceof Error ? err.message : ''
+        if (/time limit/i.test(message)) {
+          processingRef.current = false
+          void hangUpForTime()
+          return
+        }
         if (/turn limit|token limit/i.test(message)) {
           setPhase('error')
           setHint(message)
@@ -586,27 +597,66 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
         }
       }
     },
-    [level, topic, lucySpeak, lucy, streak, pushMessage, clearCallTimer],
+    [level, topic, lucySpeak, lucy, streak, pushMessage, clearCallTimer, hangUpForTime],
   )
 
   const finishListening = useCallback(
     async (reason: 'manual' | 'silence' | 'timeout') => {
       if (pausedRef.current) return
-      if (!speech.listening && !listenPromiseRef.current) return
+      if (deadlineRef.current && Date.now() >= deadlineRef.current) {
+        void hangUpForTime()
+        return
+      }
+      if (!mic.listening && !listenPromiseRef.current) return
       if (autoStoppingRef.current && reason !== 'manual') return
 
       if (reason !== 'manual') autoStoppingRef.current = true
       setPhase('thinking')
-      setHint(reason === 'timeout' ? 'Wrapping that up…' : 'Got it…')
-      speech.stop()
+      setHint('Hearing your words…')
+      const liveTranscript = mic.endLive()
+      mic.stop()
 
-      const result = await (listenPromiseRef.current ?? Promise.resolve(null))
+      const audio = await (listenPromiseRef.current ?? Promise.resolve(null))
       listenPromiseRef.current = null
       autoStoppingRef.current = false
 
       if (pausedRef.current || !sessionAliveRef.current) return
 
-      if (!result?.transcript) {
+      let transcript = (await liveTranscript) || ''
+      if (!transcript && audio?.base64) {
+        try {
+          transcript = await transcribeLessonAudio(audio)
+        } catch (err) {
+          if (pausedRef.current || !sessionAliveRef.current) return
+          const message = err instanceof Error ? err.message : ''
+          if (/turn limit|token limit|time limit/i.test(message)) {
+            if (/time limit/i.test(message)) void hangUpForTime()
+            else {
+              setPhase('error')
+              setHint(message)
+              callStartedRef.current = false
+              clearCallTimer()
+            }
+            return
+          }
+          setPhase('your-turn')
+          setHint(friendlyApiError(err))
+          try {
+            await lucy.speak('Sorry. I could not hear that clearly. Please say it one more time.')
+          } catch {
+            /* ignore */
+          }
+          if (pausedRef.current) return
+          window.setTimeout(() => {
+            if (sessionAliveRef.current && !pausedRef.current && !processingRef.current) {
+              startListeningRef.current()
+            }
+          }, 400)
+          return
+        }
+      }
+
+      if (!transcript) {
         setPhase('your-turn')
         setHint('I did not catch that — try once more!')
         try {
@@ -623,16 +673,16 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
         return
       }
 
-      await sendUserTurn(result.transcript, result.confidence)
+      await sendUserTurn(transcript)
     },
-    [sendUserTurn, speech, lucy],
+    [sendUserTurn, mic, lucy, hangUpForTime, clearCallTimer],
   )
 
   useEffect(() => {
-    if (!speech.listening) return
+    if (!mic.listening) return
 
     const tick = window.setInterval(() => {
-      if (!speech.listening || processingRef.current || autoStoppingRef.current) return
+      if (!mic.listening || processingRef.current || autoStoppingRef.current) return
 
       const now = Date.now()
       if (now - listenStartedAtRef.current > MAX_LISTEN_MS) {
@@ -640,8 +690,7 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
         return
       }
 
-      const spoken = (speech.liveFinal + speech.interim).trim()
-      if (!spoken || !lastSpeechAtRef.current) return
+      if (!lastSpeechAtRef.current) return
 
       const gap = now - lastSpeechAtRef.current
       if (gap >= silenceMs) {
@@ -650,13 +699,13 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
     }, 200)
 
     return () => window.clearInterval(tick)
-  }, [speech.listening, speech.liveFinal, speech.interim, finishListening, silenceMs])
+  }, [mic.listening, finishListening, silenceMs])
 
   async function toggleMic() {
     if (phase === 'ready' || phase === 'lucy' || phase === 'thinking' || phase === 'paused') return
-    if (!speech.supported) return
+    if (!mic.supported) return
 
-    if (speech.listening) {
+    if (mic.listening) {
       await finishListening('manual')
       return
     }
@@ -695,7 +744,7 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
           {callActive && (
             <span
               className={`call-timer ${timerLow ? 'low' : ''}`}
-              title="Maximum 30 minutes per call"
+              title="Maximum 20 minutes per call"
             >
               {formatClock(remainingMs)}
             </span>
@@ -721,7 +770,7 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
               {phase === 'listening' || phase === 'your-turn' ? 'You' : 'Yappy'}
             </p>
             <p className="call-hint" aria-live="polite">
-              {speech.error ?? hint}
+              {mic.error ?? hint}
             </p>
 
             {inPractice && practiceTargetRef.current && (
@@ -768,12 +817,12 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
                       : 'Start call — Yappy speaks first'}
                 </button>
                 <p className="mic-hint">
-                  Up to 30 minutes. Hang up early and you can resume this lecture with the time left.
+                  Up to 20 minutes. Hang up early and you can resume this lesson with the time left.
                 </p>
               </>
             ) : (
               <>
-                {!speech.supported && (
+                {!mic.supported && (
                   <p className="form-error">
                     Use Chrome or Edge with a microphone for this voice call.
                   </p>
@@ -795,18 +844,18 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
                   )}
                   <button
                     type="button"
-                    className={`mic-btn call-mic ${speech.listening ? 'hot' : ''} ${
+                    className={`mic-btn call-mic ${mic.listening ? 'hot' : ''} ${
                       phase === 'thinking' || phase === 'lucy' || isPaused ? 'disabled' : ''
                     }`}
                     disabled={
-                      phase === 'thinking' || phase === 'lucy' || isPaused || !speech.supported
+                      phase === 'thinking' || phase === 'lucy' || isPaused || !mic.supported
                     }
                     onClick={() => void toggleMic()}
-                    aria-label={speech.listening ? 'I finished speaking' : 'Speak now'}
+                    aria-label={mic.listening ? 'I finished speaking' : 'Speak now'}
                   >
                     <span className="mic-ring" aria-hidden />
                     <span className="mic-icon" aria-hidden>
-                      {isPaused ? '⏸' : speech.listening ? '▮▮' : '🎙️'}
+                      {isPaused ? '⏸' : mic.listening ? '▮▮' : '🎙️'}
                     </span>
                   </button>
                   <button type="button" className="btn ghost call-action danger" onClick={endCall}>
@@ -821,8 +870,8 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
                       ? 'Listen — Yappy is talking'
                       : phase === 'listening'
                         ? inPractice
-                          ? 'Repeat the sentence — tap mic when done'
-                          : `Speak freely — tap mic when finished (or pause ~${Math.round(silenceMs / 1000)}s)`
+                          ? 'Repeat the sentence — Yappy continues when you pause'
+                          : `Speak, then pause about ${silenceMs / 1000}s. Yappy continues. Max 45 seconds.`
                         : phase === 'thinking'
                           ? 'One moment…'
                           : 'Tap mic to speak'}
@@ -844,10 +893,10 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
                 )}
               </article>
             ))}
-            {speech.listening && speech.interim.trim() && (
+            {mic.listening && (
               <article className="bubble user interim">
                 <span className="who">You</span>
-                <p>{speech.interim}</p>
+                <p>Listening…</p>
               </article>
             )}
             <div ref={messagesEndRef} />

@@ -287,8 +287,8 @@ export function buildFallbackFreeTestReport({ topic, transcript, durationSec = 6
     pitch: speech
       ? `"I heard you on “${topic}”. ${
           fillerCount > 0 ? `You used ${fillerCount} fillers` : 'Your ideas were clear'
-        } — 30 minutes a day with me fixes exactly this."`
-      : `"I didn't catch much that time. Try again, then practise 30 minutes a day with me."`,
+        } — 20 minutes a day with me fixes exactly this."`
+      : `"I didn't catch much that time. Try again, then practise 20 minutes a day with me."`,
     transcript: speech,
   }, { durationSec })
 }

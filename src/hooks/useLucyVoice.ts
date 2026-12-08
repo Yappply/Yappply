@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { authHeaders, directApiUrl } from '../lib/api'
+import { getPracticeContext } from '../lib/practiceContext'
 import { synthesizeLucySpeech } from '../lib/lucyVoice'
 
 function pickBrowserVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
@@ -25,6 +27,21 @@ export function useLucyVoice() {
   const objectUrlRef = useRef<string | null>(null)
   const audioCtxRef = useRef<AudioContext | null>(null)
   const browserVoiceRef = useRef<SpeechSynthesisVoice | null>(null)
+  const pcmSourcesRef = useRef<AudioBufferSourceNode[]>([])
+  const streamAbortRef = useRef<AbortController | null>(null)
+
+  const stopPcm = useCallback(() => {
+    streamAbortRef.current?.abort()
+    streamAbortRef.current = null
+    for (const source of pcmSourcesRef.current) {
+      try {
+        source.stop()
+      } catch {
+        /* already stopped */
+      }
+    }
+    pcmSourcesRef.current = []
+  }, [])
 
   const cleanupHtmlAudio = useCallback(() => {
     if (audioRef.current) {
@@ -61,6 +78,7 @@ export function useLucyVoice() {
       return () => {
         generationRef.current += 1
         cleanupHtmlAudio()
+        stopPcm()
         window.speechSynthesis.cancel()
         window.speechSynthesis.removeEventListener('voiceschanged', load)
         closeAudioCtx()
@@ -69,16 +87,18 @@ export function useLucyVoice() {
     return () => {
       generationRef.current += 1
       cleanupHtmlAudio()
+      stopPcm()
       closeAudioCtx()
     }
-  }, [cleanupHtmlAudio, closeAudioCtx])
+  }, [cleanupHtmlAudio, closeAudioCtx, stopPcm])
 
   const cancel = useCallback(() => {
     generationRef.current += 1
     cleanupHtmlAudio()
+    stopPcm()
     window.speechSynthesis?.cancel()
     setSpeaking(false)
-  }, [cleanupHtmlAudio])
+  }, [cleanupHtmlAudio, stopPcm])
 
   const unlock = useCallback(async () => {
     const Ctx =
@@ -152,6 +172,7 @@ export function useLucyVoice() {
       generationRef.current += 1
       const generation = generationRef.current
       cleanupHtmlAudio()
+      stopPcm()
       window.speechSynthesis?.cancel()
       setSpeaking(true)
 
@@ -159,6 +180,14 @@ export function useLucyVoice() {
         if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
           await audioCtxRef.current.resume()
         }
+
+        const streamed = await playPcmStream(clean, generation, () => generationRef.current === generation, {
+          audioCtxRef,
+          pcmSourcesRef,
+          streamAbortRef,
+        })
+        if (generationRef.current !== generation) return
+        if (streamed) return
 
         const blob = await synthesizeLucySpeech(clean)
         if (generationRef.current !== generation) return
@@ -186,8 +215,105 @@ export function useLucyVoice() {
         }
       }
     },
-    [cleanupHtmlAudio, speakBrowser],
+    [cleanupHtmlAudio, speakBrowser, stopPcm],
   )
 
   return { supported, speaking, speak, cancel, unlock }
+}
+
+async function playPcmStream(
+  text: string,
+  _generation: number,
+  isCurrent: () => boolean,
+  handles: {
+    audioCtxRef: { current: AudioContext | null }
+    pcmSourcesRef: { current: AudioBufferSourceNode[] }
+    streamAbortRef: { current: AbortController | null }
+  },
+): Promise<boolean> {
+  const practice = getPracticeContext()
+  const controller = new AbortController()
+  handles.streamAbortRef.current = controller
+  let res: Response
+  try {
+    res = await fetch(directApiUrl('/api/tts-stream'), {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      signal: controller.signal,
+      body: JSON.stringify({
+        text,
+        sessionId: practice.sessionId,
+        lessonId: practice.lessonId,
+        turnIndex: practice.turnIndex,
+      }),
+    })
+  } catch {
+    return false
+  }
+  const mime = res.headers.get('Content-Type') || ''
+  if (!res.ok || !res.body || !mime.includes('octet-stream')) return false
+
+  const Ctx =
+    window.AudioContext ||
+    (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  if (!Ctx) return false
+  if (!handles.audioCtxRef.current || handles.audioCtxRef.current.state === 'closed') {
+    handles.audioCtxRef.current = new Ctx()
+  }
+  const ctx = handles.audioCtxRef.current
+  if (ctx.state === 'suspended') await ctx.resume()
+
+  const reader = res.body.getReader()
+  let pending = new Uint8Array(0)
+  let next = ctx.currentTime + 0.05
+  let started = false
+
+  const playBytes = (bytes: Uint8Array) => {
+    const even = bytes.byteLength - (bytes.byteLength % 2)
+    if (even < 2) return
+    const view = new DataView(bytes.buffer, bytes.byteOffset, even)
+    const samples = even / 2
+    const audioBuf = ctx.createBuffer(1, samples, 24000)
+    const channel = audioBuf.getChannelData(0)
+    for (let i = 0; i < samples; i++) channel[i] = view.getInt16(i * 2, true) / 32768
+    const source = ctx.createBufferSource()
+    source.buffer = audioBuf
+    source.connect(ctx.destination)
+    const startAt = Math.max(next, ctx.currentTime + 0.01)
+    source.start(startAt)
+    next = startAt + audioBuf.duration
+    handles.pcmSourcesRef.current.push(source)
+    started = true
+  }
+
+  try {
+    while (isCurrent()) {
+      const { done, value } = await reader.read()
+      if (value?.byteLength) {
+        const merged = new Uint8Array(pending.length + value.byteLength)
+        merged.set(pending, 0)
+        merged.set(value, pending.length)
+        pending = merged
+      }
+      const min = done ? 2 : 2400
+      while (pending.length >= min) {
+        const size = done
+          ? pending.length - (pending.length % 2)
+          : Math.min(pending.length - (pending.length % 2), 9600)
+        if (size < 2) break
+        playBytes(pending.slice(0, size))
+        pending = pending.slice(size)
+        if (done) break
+      }
+      if (done) break
+    }
+  } catch {
+    return started && isCurrent()
+  }
+
+  if (!isCurrent()) return false
+  if (!started) return false
+  const remain = Math.max(0, next - ctx.currentTime)
+  await new Promise((resolve) => window.setTimeout(resolve, remain * 1000 + 40))
+  return isCurrent()
 }

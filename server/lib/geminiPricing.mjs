@@ -5,6 +5,10 @@
  * TTS rates through Dec 31, 2026.
  */
 
+const TRANSCRIBE_RATES = {
+  'gemini-3.5-transcribe': { input: 2, output: 12 },
+}
+
 const TEXT_RATES = {
   'gemini-3.5-flash-lite': { input: 0.3, output: 2.5 },
   'gemini-3.8-flash': { input: 0.75, output: 3.75 },
@@ -17,6 +21,7 @@ const TTS_RATES = {
 }
 
 function ratesForModel(model) {
+  if (TRANSCRIBE_RATES[model]) return { ...TRANSCRIBE_RATES[model], kind: 'transcribe' }
   if (TEXT_RATES[model]) return { ...TEXT_RATES[model], kind: 'text' }
   if (TTS_RATES[model]) return { ...TTS_RATES[model], kind: 'tts' }
   // Conservative fallback if Google renames a model
