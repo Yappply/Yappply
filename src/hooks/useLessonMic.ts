@@ -39,21 +39,89 @@ function concatInt16(left: Int16Array, right: Int16Array) {
   return out
 }
 
+let sharedAudio: AudioContext | null = null
+
+/** Call from the tap that starts or resumes a lesson so the phone unlocks audio capture. */
+export function prepareLessonAudio() {
+  if (typeof window === 'undefined') return null
+  const Ctx =
+    window.AudioContext ||
+    (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  if (!Ctx) return null
+  if (!sharedAudio || sharedAudio.state === 'closed') sharedAudio = new Ctx()
+  if (sharedAudio.state === 'suspended') void sharedAudio.resume()
+  return sharedAudio
+}
+
 function pickMimeType() {
   if (typeof MediaRecorder === 'undefined') return ''
   const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']
   return candidates.find((type) => MediaRecorder.isTypeSupported(type)) || ''
 }
 
-async function blobToBase64(blob: Blob): Promise<string> {
-  const buffer = await blob.arrayBuffer()
-  const bytes = new Uint8Array(buffer)
+function bytesToBase64(bytes: Uint8Array) {
   let binary = ''
-  const chunk = 0x2000
+  const chunk = 0x800
   for (let i = 0; i < bytes.length; i += chunk) {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
   }
   return btoa(binary)
+}
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  return bytesToBase64(new Uint8Array(await blob.arrayBuffer()))
+}
+
+function wavFromPcm(parts: Int16Array[]) {
+  let total = 0
+  for (const part of parts) total += part.length
+  if (total < 1600) return null
+  const pcm = new Int16Array(total)
+  let offset = 0
+  for (const part of parts) {
+    pcm.set(part, offset)
+    offset += part.length
+  }
+  const buffer = new ArrayBuffer(44 + pcm.byteLength)
+  const view = new DataView(buffer)
+  const write = (at: number, text: string) => {
+    for (let i = 0; i < text.length; i++) view.setUint8(at + i, text.charCodeAt(i))
+  }
+  write(0, 'RIFF')
+  view.setUint32(4, 36 + pcm.byteLength, true)
+  write(8, 'WAVE')
+  write(12, 'fmt ')
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, 1, true)
+  view.setUint32(24, 16000, true)
+  view.setUint32(28, 32000, true)
+  view.setUint16(32, 2, true)
+  view.setUint16(34, 16, true)
+  write(36, 'data')
+  view.setUint32(40, pcm.byteLength, true)
+  new Int16Array(buffer, 44).set(pcm)
+  return new Blob([buffer], { type: 'audio/wav' })
+}
+
+async function transcodeToWav(blob: Blob) {
+  if (!blob.size) return null
+  const ctx = prepareLessonAudio()
+  if (!ctx) return null
+  if (ctx.state === 'suspended') {
+    try {
+      await ctx.resume()
+    } catch {
+      return null
+    }
+  }
+  try {
+    const decoded = await ctx.decodeAudioData((await blob.arrayBuffer()).slice(0))
+    const channel = decoded.getChannelData(0)
+    return wavFromPcm([floatTo16(downsample(channel, decoded.sampleRate, 16000))])
+  } catch {
+    return null
+  }
 }
 
 export interface LessonListenOptions {
@@ -83,6 +151,11 @@ export function useLessonMic() {
   const liveIdRef = useRef(0)
   const pcmQueueRef = useRef<ArrayBuffer[]>([])
   const pendingPcmRef = useRef<Int16Array>(new Int16Array(0))
+  const capturedRef = useRef<Int16Array[]>([])
+
+  const rememberPcm = (slice: Int16Array) => {
+    if (slice.length) capturedRef.current.push(slice)
+  }
 
   const flushPcm = useCallback((force = false) => {
     const frame = 1600
@@ -90,14 +163,17 @@ export function useLessonMic() {
     while (pending.length >= frame) {
       const slice = pending.slice(0, frame)
       pending = pending.slice(frame)
+      rememberPcm(slice)
       const id = liveIdRef.current
       if (id) pushLivePcm(id, slice.buffer)
-      else pcmQueueRef.current.push(slice.buffer)
+      else pcmQueueRef.current.push(slice.buffer.slice(0))
     }
     if (force && pending.length) {
+      const tail = pending.slice()
+      rememberPcm(tail)
       const id = liveIdRef.current
-      if (id) pushLivePcm(id, pending.slice().buffer)
-      else pcmQueueRef.current.push(pending.slice().buffer)
+      if (id) pushLivePcm(id, tail.buffer)
+      else pcmQueueRef.current.push(tail.buffer.slice(0))
       pending = new Int16Array(0)
     }
     pendingPcmRef.current = pending
@@ -119,7 +195,7 @@ export function useLessonMic() {
     }
     const ctx = audioCtxRef.current
     audioCtxRef.current = null
-    if (ctx && ctx.state !== 'closed') {
+    if (ctx && ctx !== sharedAudio && ctx.state !== 'closed') {
       void ctx.close().catch(() => {})
     }
     streamRef.current?.getTracks().forEach((track) => track.stop())
@@ -174,6 +250,8 @@ export function useLessonMic() {
         liveIdRef.current = 0
         pcmQueueRef.current = []
         pendingPcmRef.current = new Int16Array(0)
+        capturedRef.current = []
+        prepareLessonAudio()
         void beginLiveTurn().then((id) => {
           if (!id || generation !== generationRef.current) {
             if (id) cancelLiveTurn(id)
@@ -215,19 +293,29 @@ export function useLessonMic() {
               finish(null)
             }
             recorder.onstop = () => {
+              flushPcm(true)
               const type = mimeRef.current.split(';')[0] || recorder.mimeType || 'audio/webm'
-              const blob = new Blob(chunksRef.current, { type })
+              const container = new Blob(chunksRef.current, { type })
               chunksRef.current = []
-              if (!blob.size) {
-                finish(null)
-                return
-              }
-              void blobToBase64(blob)
-                .then((base64) => finish({ blob, mimeType: type, base64 }))
-                .catch(() => finish(null))
+              const captured = wavFromPcm(capturedRef.current.splice(0))
+              void (async () => {
+                const wav = captured || (await transcodeToWav(container))
+                const chosen = wav || container
+                if (!chosen.size) {
+                  finish(null)
+                  return
+                }
+                const base64 = await blobToBase64(chosen)
+                finish({
+                  blob: chosen,
+                  mimeType: wav ? 'audio/wav' : type,
+                  base64,
+                })
+              })().catch(() => finish(null))
             }
 
-            const ctx = new AudioContext()
+            const ctx = prepareLessonAudio() || new AudioContext()
+            if (ctx.state === 'suspended') void ctx.resume()
             audioCtxRef.current = ctx
             const source = ctx.createMediaStreamSource(stream)
             const analyser = ctx.createAnalyser()

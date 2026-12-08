@@ -7,7 +7,7 @@ import { getPracticeContext } from '../lib/practiceContext'
 import type { ResumeLecture } from '../lib/progress'
 import type { Level } from '../lib/storage'
 import type { RawSessionStats, TrackedMistake } from '../lib/scoring'
-import { useLessonMic } from '../hooks/useLessonMic'
+import { prepareLessonAudio, useLessonMic } from '../hooks/useLessonMic'
 import { useLucyVoice } from '../hooks/useLucyVoice'
 
 /** Max times the learner is asked to repeat one corrected sentence. */
@@ -294,6 +294,7 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
   }, [lucy, phase, mic])
 
   const resumeCall = useCallback(() => {
+    prepareLessonAudio()
     if (phase !== 'paused') return
     if (remainingRef.current <= 0) {
       void hangUpForTime()
@@ -340,6 +341,7 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
 
   const beginCall = useCallback(async () => {
     if (callStartedRef.current || starting) return
+    prepareLessonAudio()
     callStartedRef.current = true
     pausedRef.current = false
     sessionAliveRef.current = true
@@ -702,6 +704,7 @@ export function ChatScreen({ level, topic, onBack, onCallStart, onSessionEnd }: 
   }, [mic.listening, finishListening, silenceMs])
 
   async function toggleMic() {
+    prepareLessonAudio()
     if (phase === 'ready' || phase === 'lucy' || phase === 'thinking' || phase === 'paused') return
     if (!mic.supported) return
 

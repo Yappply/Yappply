@@ -225,6 +225,7 @@ function normalizeAudioMime(mimeType = '') {
   const raw = String(mimeType || '').split(';')[0].trim().toLowerCase()
   if (!raw) return 'audio/webm'
   if (raw === 'audio/mp3') return 'audio/mpeg'
+  if (raw === 'audio/x-wav' || raw === 'audio/wave' || raw === 'audio/vnd.wave') return 'audio/wav'
   return raw
 }
 
